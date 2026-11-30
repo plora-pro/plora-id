@@ -708,5 +708,10 @@
 	"plora_enter_the_code_sent_to": "Enter the code we sent to {email}. It works in this browser only.",
 	"plora_resend_code_in": "You can resend the code in {seconds} s",
 	"plora_resend_code": "Resend code",
-	"plora_new_code_sent": "A new code was sent to {email}."
+	"plora_new_code_sent": "A new code was sent to {email}.",
+	"plora_set_up_a_passkey_optional": "Set up a passkey?",
+	"plora_passkey_setup_description": "With a passkey you can sign in with your fingerprint, face or screen lock next time, without waiting for an email. This is optional.",
+	"plora_set_up_passkey": "Set up passkey",
+	"plora_passkey_setup_failed": "You can try again or skip for now",
+	"plora_passkey_added_continuing": "Passkey added. Continuing…"
 }

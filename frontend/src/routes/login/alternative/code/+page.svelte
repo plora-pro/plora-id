@@ -1,6 +1,8 @@
 <script lang="ts">
 	// Plora changes, see CHANGES.md:
 	// - "Resend login code": a resend button, available 60 seconds after each code is sent;
+	// - "Optional passkey setup after a login code": a user without a passkey is offered to set one up
+	//   (or skip) before continuing to where they were going;
 	import { afterNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import SignInWrapper from '#lib/components/login-wrapper.svelte';
@@ -8,8 +10,7 @@
 	import * as InputOTP from '#lib/components/ui/input-otp/index.js';
 	import Input from '#lib/components/ui/input/input.svelte';
 	import { m } from '#lib/paraglide/messages.js';
-	import UserService from '#lib/services/user-service.ts';
-	import appConfigStore from '#lib/stores/application-configuration-store.ts';
+	import WebAuthnService from '#lib/services/webauthn-service.ts';
 	import userStore from '#lib/stores/user-store.js';
 	import { getAxiosErrorMessage } from '#lib/utils/error-util.ts';
 	import { preventDefault } from '#lib/utils/event-util.ts';
@@ -36,7 +37,7 @@
 		longCodeRequested ? code.length === longCodeLength : code.length === shortCodeLength
 	);
 
-	const userService = new UserService();
+	const webauthnService = new WebAuthnService();
 
 	// Resend: only offered when this tab sent the code, so the address is known
 	const sentTo = sentCodeEmail();
@@ -60,8 +61,15 @@
 			const user = await userService.exchangeOneTimeAccessToken(code);
 			await userStore.setUser(user);
 
+			// A user without a passkey is offered to set one up before continuing
+			const passkeys = await webauthnService.listCredentials().catch(() => undefined);
+			const target =
+				passkeys && passkeys.length === 0
+					? `/passkey-setup?redirect=${encodeURIComponent(data.redirect)}`
+					: data.redirect;
+
 			try {
-				await goto(data.redirect);
+				await goto(target);
 			} catch {
 				error = m.invalid_redirect_url();
 			}
