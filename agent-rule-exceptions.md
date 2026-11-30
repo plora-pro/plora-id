@@ -65,11 +65,11 @@ upstream's way of doing things where changing it would make every upstream merge
 - **Overrides:** [github-deployment.md, The deploy workflow](../../agent-rules/github-deployment.md#the-deploy-workflow)
   ("the app's LAN URL must answer 200 or a redirect", and the template's `first` container of the service).
 - **Instead:** `APP_URL` is Pocket ID's health endpoint `http://192.168.0.101:11784/healthz`, which answers
-  **204** when healthy; the check accepts 200 or 204. The Dokploy compose service has three containers (the app,
-  `db` and `mail`), so the check picks the app container by name (compose service `plora-id`, container name
+  **204** when healthy; the check accepts 200 or 204. The check picks the app container by name (compose service `plora-id`, container name
   ending in `-plora-id-<n>`) instead of the first one in the list.
-- **Why:** `/healthz` is upstream's health endpoint and returns no content; the first container in Dokploy's list
-  may be the database or mail container.
+- **Why:** `/healthz` is upstream's health endpoint and returns no content; the service has had more than one
+  container (a database and a Mailpit, both gone since 2026-12-01), and the first container in Dokploy's list may not
+  be the app.
 - **Date:** 2026-12-01.
 
 ## documentation.md: Plora changes in upstream code
