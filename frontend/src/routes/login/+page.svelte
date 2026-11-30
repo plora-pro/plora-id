@@ -69,7 +69,7 @@
 	<div class="flex justify-center">
 		<LoginLogoErrorSuccessIndicator error={!!passkeyError || !!emailError} />
 	</div>
-	<h1 class="font-gloock mt-5 text-3xl font-bold sm:text-4xl">
+	<h1 class="font-heading mt-5 text-3xl font-bold sm:text-4xl">
 		{m.sign_in_to_appname({ appName: $appConfigStore.appName })}
 	</h1>
 	<p class="text-muted-foreground mt-2" in:fade>

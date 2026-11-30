@@ -14,7 +14,8 @@ export const colors = {
 
 export const fonts = {
 	sans: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
-	serif: "Gloock, Georgia, 'Times New Roman', serif",
+	// Plora change, see CHANGES.md ("DM Sans font"): headings use DM Sans
+	heading: "'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
 	mono: "'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace"
 };
 

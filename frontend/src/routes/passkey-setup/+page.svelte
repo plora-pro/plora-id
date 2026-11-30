@@ -76,7 +76,7 @@
 		<div class="flex justify-center">
 			<LoginLogoErrorSuccessIndicator {success} error={!!error} />
 		</div>
-		<h1 class="font-gloock mt-5 text-3xl font-bold sm:text-4xl">
+		<h1 class="font-heading mt-5 text-3xl font-bold sm:text-4xl">
 			{m.plora_set_up_a_passkey_optional()}
 		</h1>
 		<p class="text-muted-foreground mt-2" in:fade>

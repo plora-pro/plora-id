@@ -58,7 +58,7 @@
 		</div>
 	{:else}
 		<form onsubmit={preventDefault(createAccount)} class="mt-5 flex w-full max-w-[450px] flex-col gap-3">
-			<label for="Name" class="font-gloock text-3xl font-bold sm:text-4xl">{m.plora_how_do_we_call_you()}</label>
+			<label for="Name" class="font-heading text-3xl font-bold sm:text-4xl">{m.plora_how_do_we_call_you()}</label>
 			<p class="text-muted-foreground">{m.plora_name_description()}</p>
 			<Input
 				id="Name"

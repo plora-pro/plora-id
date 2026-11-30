@@ -49,9 +49,10 @@ export const BaseTemplate = ({
 );
 
 // The heading font is self-hosted by the app, so it loads from the same origin as the logo and works without third-party requests
-// Clients without web font support fall back to the serif stack declared on the headings
+// Clients without web font support fall back to the sans-serif stack declared on the headings
+// Plora change, see CHANGES.md ("DM Sans font"): DM Sans instead of Gloock
 const fontFaceCss = (appURL: string) =>
-	`@font-face{font-family:'Gloock';font-style:normal;font-weight:400;mso-font-alt:'Georgia';src:url(${appURL}/fonts/Gloock-Regular.woff) format('woff');}`;
+	`@font-face{font-family:'DM Sans';font-style:normal;font-weight:100 1000;mso-font-alt:'Arial';src:url(${appURL}/fonts/DMSans-Variable.woff2) format('woff2');}`;
 
 const bodyStyle = {
 	margin: 0,
@@ -84,8 +85,9 @@ const logoStyle = {
 };
 
 const appNameStyle = {
-	fontFamily: fonts.serif,
+	fontFamily: fonts.heading,
 	fontSize: '20px',
+	fontWeight: 600,
 	lineHeight: '28px',
 	color: colors.foreground,
 	textDecoration: 'none'
