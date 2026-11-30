@@ -14,12 +14,13 @@ const (
 )
 
 type interactionSessionForUser struct {
-	ID            string             `json:"id"`
-	Scopes        []string           `json:"scopes"`
-	ScopeInfo     []dto.ScopeInfoDto `json:"scopeInfo"`
-	Client        interactionClient  `json:"client"`
-	CurrentStep   interactionStep    `json:"currentStep,omitempty"`
-	RequiredSteps []interactionStep  `json:"requiredSteps"`
+	RequiredScopes []string           `json:"requiredScopes"`
+	ID             string             `json:"id"`
+	Scopes         []string           `json:"scopes"`
+	ScopeInfo      []dto.ScopeInfoDto `json:"scopeInfo"`
+	Client         interactionClient  `json:"client"`
+	CurrentStep    interactionStep    `json:"currentStep,omitempty"`
+	RequiredSteps  []interactionStep  `json:"requiredSteps"`
 }
 
 type interactionClient struct {
@@ -63,11 +64,12 @@ func newInteractionSessionForUser(interactionSession InteractionSession) (intera
 	}
 
 	return interactionSessionForUser{
-		ID:            interactionSession.ID,
-		Scopes:        scopes,
-		Client:        client,
-		CurrentStep:   currentStep,
-		RequiredSteps: requiredSteps,
+		ID:             interactionSession.ID,
+		RequiredScopes: requiredScopesForClient(interactionSession.ClientID),
+		Scopes:         scopes,
+		Client:         client,
+		CurrentStep:    currentStep,
+		RequiredSteps:  requiredSteps,
 	}, nil
 }
 

@@ -199,6 +199,7 @@
 					<ScopeList
 						scopes={interactionSession.scopes || []}
 						scopeInfo={interactionSession.scopeInfo ?? []}
+						requiredScopes={interactionSession.requiredScopes ?? []}
 						bind:selectedScopes
 					/>
 				</Card.Content>

@@ -245,6 +245,7 @@
 					<ScopeList
 						scopes={deviceInfo!.scope || []}
 						scopeInfo={deviceInfo!.scopeInfo || []}
+						requiredScopes={deviceInfo!.requiredScopes ?? []}
 						bind:selectedScopes
 					/>
 				</Card.Content>

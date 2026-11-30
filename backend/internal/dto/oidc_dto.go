@@ -142,6 +142,7 @@ type ScopeInfoDto struct {
 }
 
 type DeviceCodeInfoDto struct {
+	RequiredScopes           []string              `json:"requiredScopes"`
 	Scope                    []string              `json:"scope"`
 	ScopeInfo                []ScopeInfoDto        `json:"scopeInfo"`
 	AuthorizationRequired    bool                  `json:"authorizationRequired"`

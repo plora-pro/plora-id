@@ -8,10 +8,12 @@
 	let {
 		scopes,
 		scopeInfo = [],
+		requiredScopes = [],
 		selectedScopes = $bindable()
 	}: {
 		scopes?: string[] | null;
 		scopeInfo?: InteractionScopeInfo[] | null;
+		requiredScopes?: string[];
 		// When bound, every displayed scope gets a checkbox so the user can deselect it
 		selectedScopes?: string[];
 	} = $props();
@@ -21,13 +23,16 @@
 	const customScopes = $derived((scopes || []).filter((scope) => !standardScopes.includes(scope)));
 
 	function selectionProps(scope: string) {
+		const required = requiredScopes.includes(scope);
 		if (!selectedScopes) {
-			return {};
+			return { required };
 		}
 
 		return {
-			selected: selectedScopes.includes(scope),
+			required,
+			selected: required || selectedScopes.includes(scope),
 			onSelectedChange: (selected: boolean) => {
+				if (required) return;
 				const others = (selectedScopes ?? []).filter((s) => s !== scope);
 				selectedScopes = selected ? [...others, scope] : others;
 			}

@@ -721,5 +721,6 @@
 	"plora_how_do_we_call_you": "How do we call you?",
 	"plora_name_rules": "One word, 2 to 12 English letters.",
 	"plora_name_description": "Pick a short, sweet one-word name. It's how we'll greet you in the app and in our emails.",
-	"plora_name_placeholder": "e.g. Sunny"
+	"plora_name_placeholder": "e.g. Sunny",
+  "scope_required": "Required"
 }
