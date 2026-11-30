@@ -6,9 +6,11 @@
 ARG BUILD_TAGS=""
 # (SEVK): Optional package mirror (Nexus "repository" base URL, set by CI); empty means the public npm registry.
 ARG PACKAGE_MIRROR=
+# (ATHY): Registry the ghcr.io base image is pulled from: ghcr.io, or the Nexus docker group (CI passes IMAGE_MIRROR).
+ARG GHCR_REGISTRY=ghcr.io
 
 # Stage 1: Build Frontend
-FROM --platform=$BUILDPLATFORM ghcr.io/voidzero-dev/vite-plus:1.4.0 AS frontend-builder
+FROM --platform=$BUILDPLATFORM ${GHCR_REGISTRY}/voidzero-dev/vite-plus:1.4.0 AS frontend-builder
 ARG PACKAGE_MIRROR
 ENV CI=true
 WORKDIR /app
@@ -28,9 +30,11 @@ RUN --mount=type=cache,target=/app/frontend/node_modules/.vite,uid=1000,gid=1000
 # Stage 2: Build Backend
 FROM golang:1.27.4-alpine AS backend-builder
 ARG BUILD_TAGS
+ARG PACKAGE_MIRROR
 WORKDIR /build
 COPY ./backend/go.mod ./backend/go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod \
+  if [ -n "$PACKAGE_MIRROR" ]; then export GOPROXY="${PACKAGE_MIRROR}/go-proxy/,direct"; fi && \
   go mod download
 
 COPY ./backend ./

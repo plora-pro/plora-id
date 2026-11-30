@@ -253,7 +253,8 @@ templates, `CODEOWNERS`, `pull_request_template.md`, `svelte-check-matcher.json`
 
 | File | Change |
 | ---- | ------ |
-| `docker/Dockerfile` | New optional build argument `PACKAGE_MIRROR`. When it is set, the frontend stage's pnpm install downloads npm packages from `${PACKAGE_MIRROR}/npm-group/` (Nexus). Unset, nothing changes. See `documents/code-docs/build.md`, section (SEVK). |
+| `docker/Dockerfile` | New optional build argument `PACKAGE_MIRROR`. When it is set, the frontend stage's pnpm install downloads npm packages from `${PACKAGE_MIRROR}/npm-group/` and the backend stage's `go mod download` uses `GOPROXY=${PACKAGE_MIRROR}/go-proxy/,direct` (both Nexus). Unset, nothing changes. See `documents/code-docs/build.md`, section (SEVK). |
+| `docker/Dockerfile` | New build argument `GHCR_REGISTRY` (default `ghcr.io`): the registry the frontend stage's `vite-plus` base image is pulled from. CI passes the Nexus docker group (`IMAGE_MIRROR`). See `documents/code-docs/build.md`, section (ATHY). |
 | `.dockerignore` | Also leaves out `/build`, `/build-scripts` (its `local-container.env` holds secrets) and `/documents`. See `documents/code-docs/build.md`, section (GIGN). |
 
 ## Upgrading Pocket ID
