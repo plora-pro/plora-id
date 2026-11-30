@@ -109,6 +109,11 @@ func LoginCodeEmailLimit(count int, window time.Duration) *Error {
 	return New(CodeLoginCodeEmailLimit, http.StatusTooManyRequests, fmt.Sprintf("At most %d login codes can be sent to an email address every %d minutes", count, int(window.Minutes())))
 }
 
+// LoginCodeTooManyAttempts is a Plora change, see CHANGES.md ("Numeric login codes")
+func LoginCodeTooManyAttempts() *Error {
+	return New(CodeLoginCodeTooManyAttempts, http.StatusTooManyRequests, "Too many wrong codes. Request a new code")
+}
+
 func UserNotFound() *Error {
 	return New(CodeUserNotFound, http.StatusNotFound, "User not found")
 }

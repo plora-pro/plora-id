@@ -143,7 +143,8 @@ func (h *handler) exchangeToken(c *gin.Context) error {
 
 	loginCode := c.Param("token")
 	// Reject values that cannot match either supported login code format
-	if len(loginCode) != shortTokenLength && len(loginCode) != longTokenLength {
+	// (Plora change, see CHANGES.md: a short code is 6 digits)
+	if (len(loginCode) != shortTokenLength || !isDigits(loginCode)) && len(loginCode) != longTokenLength {
 		return apperror.TokenInvalidOrExpired()
 	}
 

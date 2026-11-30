@@ -43,6 +43,7 @@ type Service struct {
 	auditLog     AuditLogger
 	emailSender  EmailSender
 	emailLimit   *emailLimiter // Plora change, see CHANGES.md
+	codeAttempts *codeAttempts // Plora change, see CHANGES.md
 }
 
 func newService(deps Dependencies, actorService *actor.Service) *Service {
@@ -54,11 +55,14 @@ func newService(deps Dependencies, actorService *actor.Service) *Service {
 		auditLog:     deps.AuditLog,
 		emailSender:  deps.EmailSender,
 		emailLimit:   newEmailLimiter(),
+		codeAttempts: newCodeAttempts(),
 	}
 }
 
 func (s *Service) RequestOneTimeAccessEmailAsAdmin(ctx context.Context, dbConfig *appconfig.AppConfigModel, userID string, ttl time.Duration) error {
-	if !dbConfig.EmailOneTimeAccessAsAdminEnabled.IsTrue() {
+	// Plora change, see CHANGES.md ("Numeric login codes"): login codes are emailed only to a user who asks for one,
+	// never by an admin or through the API, whatever EMAIL_ONE_TIME_ACCESS_AS_ADMIN_ENABLED says
+	if ploraAdminLoginCodeEmailsDisabled || !dbConfig.EmailOneTimeAccessAsAdminEnabled.IsTrue() {
 		return apperror.OneTimeAccessDisabled()
 	}
 
@@ -162,11 +166,25 @@ func (s *Service) CreateToken(ctx context.Context, userID string, ttl time.Durat
 }
 
 func (s *Service) ExchangeToken(ctx context.Context, dbConfig *appconfig.AppConfigModel, token, deviceToken, ipAddress, userAgent, browserToken string) (model.User, model.LoginTokens, error) {
-	token = utils.NormalizeUnambiguousString(token)
+	// Plora change, see CHANGES.md ("Numeric login codes"): a 6-digit code is stored under the code and the
+	// browser's device token together, and each browser may enter only a few wrong codes
+	var actorID string
+	if len(token) == shortTokenLength {
+		if deviceToken == "" || !isDigits(token) {
+			return model.User{}, model.LoginTokens{}, apperror.TokenInvalidOrExpired()
+		}
+		if err := s.codeAttempts.check(deviceToken); err != nil {
+			return model.User{}, model.LoginTokens{}, err
+		}
+		actorID = tokenActorID(token, &deviceToken)
+	} else {
+		token = utils.NormalizeUnambiguousString(token)
+		actorID = tokenActorID(token, nil)
+	}
 
 	// Consume the token by invoking its actor: this atomically validates it and, if valid, deletes it.
 	// It must happen outside of a DB transaction, since invoking an actor while a transaction is open would deadlock on SQLite.
-	res, err := s.actorService.Invoke(ctx, TokenActorType, token, tokenMethodConsume, tokenConsumeRequest{
+	res, err := s.actorService.Invoke(ctx, TokenActorType, actorID, tokenMethodConsume, tokenConsumeRequest{
 		DeviceToken: deviceToken,
 	})
 	if err != nil {
@@ -181,6 +199,9 @@ func (s *Service) ExchangeToken(ctx context.Context, dbConfig *appconfig.AppConf
 
 	switch consumeRes.Status {
 	case tokenConsumeNotFound:
+		if len(token) == shortTokenLength {
+			s.codeAttempts.fail(deviceToken)
+		}
 		return model.User{}, model.LoginTokens{}, apperror.TokenInvalidOrExpired()
 	case tokenConsumeDeviceMismatch:
 		return model.User{}, model.LoginTokens{}, apperror.DeviceCodeInvalid()
@@ -193,7 +214,7 @@ func (s *Service) ExchangeToken(ctx context.Context, dbConfig *appconfig.AppConf
 	// The token has now been consumed. From this point on, if we hit an error we compensate by restoring the token (this is best-effort).
 	user, accessToken, err := s.completeTokenExchange(ctx, dbConfig, consumeRes.State, ipAddress, userAgent, browserToken)
 	if err != nil {
-		s.restoreToken(ctx, token, consumeRes.State)
+		s.restoreToken(ctx, actorID, consumeRes.State)
 		return model.User{}, model.LoginTokens{}, err
 	}
 
@@ -236,12 +257,12 @@ func (s *Service) completeTokenExchange(ctx context.Context, dbConfig *appconfig
 
 // restoreToken restores a token that was consumed but whose exchange could not be completed.
 // It's a best-effort compensation: if it fails (or the process crashes before it runs) we accept that the token was consumed unnecessarily.
-func (s *Service) restoreToken(parentCtx context.Context, token string, state TokenState) {
+func (s *Service) restoreToken(parentCtx context.Context, actorID string, state TokenState) {
 	// Use a context that is not canceled when the original request ends
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(parentCtx), 10*time.Second)
 	defer cancel()
 
-	_, err := s.actorService.Invoke(ctx, TokenActorType, token, TokenMethodRestore, state)
+	_, err := s.actorService.Invoke(ctx, TokenActorType, actorID, TokenMethodRestore, state)
 	if err != nil {
 		slog.ErrorContext(ctx, "Failed to restore one-time access token after a failed exchange", slog.Any("error", err))
 	}
@@ -262,7 +283,7 @@ func StoreToken(ctx context.Context, store TokenStore, userID string, ttl time.D
 		ExpiresAt:   now.Add(ttl),
 	}
 
-	err = store.SetState(ctx, TokenActorType, token, state, &actor.SetStateOpts{TTL: ttl})
+	err = store.SetState(ctx, TokenActorType, tokenActorID(token, deviceToken), state, &actor.SetStateOpts{TTL: ttl})
 	if err != nil {
 		return "", nil, fmt.Errorf("error saving one-time access token state: %w", err)
 	}
@@ -272,13 +293,14 @@ func StoreToken(ctx context.Context, store TokenStore, userID string, ttl time.D
 
 // generateToken generates the random token value (and optional device token) for a one-time access token.
 func generateToken(ttl time.Duration, withDeviceToken bool) (token string, deviceToken *string, err error) {
-	// Use the shorter format only for codes that expire within 15 minutes
-	tokenLength := longTokenLength
-	if ttl <= 15*time.Minute {
-		tokenLength = shortTokenLength
+	// Plora change, see CHANGES.md ("Numeric login codes"): a code emailed to a user who asked for it (bound to
+	// their browser by a device token) is 6 digits. Any other code (an admin's login link, the CLI's recovery link)
+	// is the long 12-character code, whatever its lifetime, since it isn't bound to a browser.
+	if withDeviceToken {
+		token, err = utils.GenerateRandomString(shortTokenLength, "0123456789")
+	} else {
+		token, err = utils.GenerateRandomUnambiguousString(longTokenLength)
 	}
-
-	token, err = utils.GenerateRandomUnambiguousString(tokenLength)
 	if err != nil {
 		return "", nil, err
 	}

@@ -3,12 +3,13 @@
 	// - "Resend login code": a resend button, available 60 seconds after each code is sent;
 	// - "Optional passkey setup after a login code": a user without a passkey is offered to set one up
 	//   (or skip) before continuing to where they were going;
+	// - "Numeric login codes": the code is 6 digits, and there is no "I have a longer code" option.
+	//   A longer code still works when it comes in the page's link (an admin's login link, /lc/<code>).
 	import { afterNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import SignInWrapper from '#lib/components/login-wrapper.svelte';
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import * as InputOTP from '#lib/components/ui/input-otp/index.js';
-	import Input from '#lib/components/ui/input/input.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import WebAuthnService from '#lib/services/webauthn-service.ts';
 	import userStore from '#lib/stores/user-store.js';
@@ -30,11 +31,10 @@
 	const shortCodeLength = 6;
 	const longCodeLength = 12;
 
-	let longCodeRequested = $state(
-		code.length > shortCodeLength || !$appConfigStore.emailOneTimeAccessAsUnauthenticatedEnabled
-	);
+	// Only a code from the link may be the long one; a typed code is always 6 digits
+	let codeFromLink = $state(code.length === longCodeLength);
 	let codeComplete = $derived(
-		longCodeRequested ? code.length === longCodeLength : code.length === shortCodeLength
+		codeFromLink ? code.length === longCodeLength : /^[0-9]{6}$/.test(code)
 	);
 
 	const webauthnService = new WebAuthnService();
@@ -75,6 +75,11 @@
 			}
 		} catch (e) {
 			error = getAxiosErrorMessage(e);
+			// A failed long code from the link: show the 6-digit boxes instead
+			if (codeFromLink) {
+				codeFromLink = false;
+				code = '';
+			}
 		}
 
 		isLoading = false;
@@ -123,18 +128,15 @@
 	{/if}
 	<form onsubmit={preventDefault(authenticate)} class="mt-8 flex w-full flex-col items-center">
 		<div class="flex w-full flex-col items-center justify-center">
-			{#if longCodeRequested}
-				<Input
-					id="Code"
-					class="w-[80%]"
-					placeholder={m.code()}
-					aria-label={m.code()}
+			{#if !codeFromLink}
+				<InputOTP.Root
+					maxlength={shortCodeLength}
 					bind:value={code}
+					pattern={'^[0-9]*$'}
+					inputmode="numeric"
+					autocomplete="one-time-code"
 					autofocus
-					type="text"
-				/>
-			{:else}
-				<InputOTP.Root maxlength={shortCodeLength} bind:value={code} autofocus>
+				>
 					{#snippet children({ cells })}
 						<InputOTP.Group>
 							{#each cells as cell (cell)}
@@ -143,19 +145,6 @@
 						</InputOTP.Group>
 					{/snippet}
 				</InputOTP.Root>
-			{/if}
-			{#if !longCodeRequested}
-				<div class="flex justify-center">
-					<Button
-						class="text-muted-foreground mt-2 text-xs"
-						size="sm"
-						variant="ghost"
-						type="button"
-						onclick={() => (longCodeRequested = true)}
-					>
-						{m.i_have_a_longer_code()}
-					</Button>
-				</div>
 			{/if}
 		</div>
 		<div class="flex w-full max-w-[450px] gap-4 pt-7">

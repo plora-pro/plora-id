@@ -73,20 +73,25 @@ func newServiceForTest(t *testing.T, db *gorm.DB) (*Service, *local.Host, *fakeA
 	return svc, host, auditLog
 }
 
+// Plora change, see CHANGES.md ("Numeric login codes"): the format depends on whether the code is bound to a browser, not on its lifetime
 func TestGenerateTokenLength(t *testing.T) {
 	for _, test := range []struct {
-		name       string
-		ttl        time.Duration
-		wantLength int
+		name            string
+		ttl             time.Duration
+		withDeviceToken bool
+		wantLength      int
+		wantDigits      bool
 	}{
-		{name: "short-lived", ttl: 15 * time.Minute, wantLength: shortTokenLength},
-		{name: "long-lived", ttl: time.Hour, wantLength: longTokenLength},
+		{name: "requested by the user", ttl: 15 * time.Minute, withDeviceToken: true, wantLength: shortTokenLength, wantDigits: true},
+		{name: "short-lived, not bound", ttl: 15 * time.Minute, wantLength: longTokenLength},
+		{name: "long-lived, not bound", ttl: time.Hour, wantLength: longTokenLength},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			token, _, err := generateToken(test.ttl, false)
+			token, _, err := generateToken(test.ttl, test.withDeviceToken)
 
 			require.NoError(t, err)
 			require.Len(t, token, test.wantLength)
+			require.Equal(t, test.wantDigits, isDigits(token))
 		})
 	}
 }
@@ -133,14 +138,14 @@ func TestExchangeTokenAcceptsAmbiguousAliases(t *testing.T) {
 	}
 	require.NoError(t, db.Create(&user).Error)
 
-	const token = "a10bc2"
+	const token = "a10bc2a10bc2"
 	require.NoError(t, host.SetState(t.Context(), TokenActorType, token, TokenState{
 		UserID:    user.ID,
 		ExpiresAt: time.Now().Add(time.Minute),
 	}, &actor.SetStateOpts{TTL: time.Minute}))
 
 	dbConfig := appconfig.NewTestConfig(nil)
-	exchangedUser, _, err := svc.ExchangeToken(t.Context(), dbConfig, "aIObc2", "", "", "", "")
+	exchangedUser, _, err := svc.ExchangeToken(t.Context(), dbConfig, "aIObc2aIObc2", "", "", "", "")
 	require.NoError(t, err)
 	require.Equal(t, user.ID, exchangedUser.ID)
 }
@@ -173,13 +178,80 @@ func TestExchangeTokenDeviceMismatch(t *testing.T) {
 	dbConfig := appconfig.NewTestConfig(nil)
 	_, _, err = svc.ExchangeToken(t.Context(), dbConfig, token, "wrong-device-token", "", "", "")
 
-	require.True(t, apperror.IsCode(err, apperror.CodeDeviceCodeInvalid))
+	// Plora change, see CHANGES.md ("Numeric login codes"): another browser's code is simply not found
+	require.True(t, apperror.IsCode(err, apperror.CodeTokenInvalidOrExpired))
 
 	// The token must not have been consumed on a device-token mismatch
 	var state TokenState
-	err = host.GetState(t.Context(), TokenActorType, token, &state)
+	err = host.GetState(t.Context(), TokenActorType, tokenActorID(token, deviceToken), &state)
 	require.NoError(t, err)
 	require.Equal(t, user.ID, state.UserID)
+
+	// The browser that requested it can still use it
+	exchangedUser, _, err := svc.ExchangeToken(t.Context(), dbConfig, token, *deviceToken, "", "", "")
+	require.NoError(t, err)
+	require.Equal(t, user.ID, exchangedUser.ID)
+}
+
+// Plora change, see CHANGES.md ("Numeric login codes")
+func TestExchangeTokenSameCodeForTwoBrowsers(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	svc, host, _ := newServiceForTest(t, db)
+
+	for _, id := range []string{"user-a", "user-b"} {
+		require.NoError(t, db.Create(&model.User{Base: model.Base{ID: id}, Username: id}).Error)
+	}
+	// Both users happen to get the same 6-digit code, each bound to their own browser
+	for _, s := range []struct{ user, device string }{{"user-a", "device-a"}, {"user-b", "device-b"}} {
+		device := s.device
+		require.NoError(t, host.SetState(t.Context(), TokenActorType, tokenActorID("123456", &device), TokenState{
+			UserID: s.user, DeviceToken: &device, ExpiresAt: time.Now().Add(time.Minute),
+		}, &actor.SetStateOpts{TTL: time.Minute}))
+	}
+
+	dbConfig := appconfig.NewTestConfig(nil)
+	userB, _, err := svc.ExchangeToken(t.Context(), dbConfig, "123456", "device-b", "", "", "")
+	require.NoError(t, err)
+	require.Equal(t, "user-b", userB.ID)
+	userA, _, err := svc.ExchangeToken(t.Context(), dbConfig, "123456", "device-a", "", "", "")
+	require.NoError(t, err)
+	require.Equal(t, "user-a", userA.ID)
+}
+
+// Plora change, see CHANGES.md ("Numeric login codes")
+func TestExchangeTokenTooManyWrongCodes(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	svc, _, _ := newServiceForTest(t, db)
+
+	user := model.User{Base: model.Base{ID: "guessed-user"}, Username: "guessed-user"}
+	require.NoError(t, db.Create(&user).Error)
+
+	token, deviceToken, err := StoreToken(t.Context(), svc.actorService, user.ID, time.Minute, true)
+	require.NoError(t, err)
+	wrong := "000000"
+	if token == wrong {
+		wrong = "111111"
+	}
+
+	dbConfig := appconfig.NewTestConfig(nil)
+	for range codeAttemptsMax {
+		_, _, err = svc.ExchangeToken(t.Context(), dbConfig, wrong, *deviceToken, "", "", "")
+		require.True(t, apperror.IsCode(err, apperror.CodeTokenInvalidOrExpired))
+	}
+
+	// After that, even the right code is refused in this browser
+	_, _, err = svc.ExchangeToken(t.Context(), dbConfig, token, *deviceToken, "", "", "")
+	require.True(t, apperror.IsCode(err, apperror.CodeLoginCodeTooManyAttempts))
+}
+
+// Plora change, see CHANGES.md ("Numeric login codes")
+func TestExchangeTokenShortCodeNeedsItsBrowser(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	svc, _, _ := newServiceForTest(t, db)
+
+	dbConfig := appconfig.NewTestConfig(nil)
+	_, _, err := svc.ExchangeToken(t.Context(), dbConfig, "123456", "", "", "", "")
+	require.True(t, apperror.IsCode(err, apperror.CodeTokenInvalidOrExpired))
 }
 
 func TestExchangeTokenRejectsDisabledUser(t *testing.T) {
