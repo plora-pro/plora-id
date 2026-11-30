@@ -1,5 +1,16 @@
 # AGENTS.md
 
+## Plora ID: read first
+
+This repository is **plora-id**, the Plora fork of Pocket ID (see `PLORA.md` and `CHANGES.md`). Before doing any
+work in it, read `../../agent-rules/agent-rules-root.md` (the `agent-rules` folder at the gps-tracker root) and
+follow it. Its section "Rule Files" lists more rule files in the same folder (lines starting with `@` name a file to
+read): read each of those as well. Then read `agent-rule-exceptions.md` in this folder: it lists where plora-id
+differs from those rules, and its entries override them. `CLAUDE.md` imports the same files. Where upstream's notes
+below conflict with them (for example on building, versioning or pull requests), the Plora rules win.
+
+The rest of this file is upstream Pocket ID's, unchanged (Plora change 11, see CHANGES.md).
+
 Pocket ID — a passkey-only OIDC provider. Go backend serves a SvelteKit SPA (embedded in
 the binary for production). This file lists what isn't obvious from reading the code.
 

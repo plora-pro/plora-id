@@ -244,6 +244,11 @@ deleted: on this fork they would run against upstream's registries and services.
 (`plora-id-build`, `plora-id-deploy`, `version-check`, `auto-merge`) replace them. The rest of `.github/` (issue
 templates, `CODEOWNERS`, `pull_request_template.md`, `svelte-check-matcher.json`, `assets/`) is kept as upstream has it.
 
+### 11. AGENTS.md points to the Plora rules (2026-12-01)
+
+`AGENTS.md`: a short section at the top tells agents to read `CLAUDE.md`, the shared rules it imports and
+`agent-rule-exceptions.md` first. Upstream's text below it is unchanged.
+
 ## Upgrading Pocket ID
 
 1. Fetch the new upstream release: `git fetch upstream --tags`.
