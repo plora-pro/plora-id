@@ -46,6 +46,8 @@ type TokenState struct {
 	UserID      string
 	DeviceToken *string
 	ExpiresAt   time.Time
+	// SignUpEmail is set instead of UserID for a sign-up code or ticket (Plora change, see CHANGES.md)
+	SignUpEmail string `json:",omitempty"`
 }
 
 // tokenConsumeRequest is the payload for the "consume" method
@@ -108,7 +110,8 @@ func (a *tokenActor) consume(parentCtx context.Context, data actor.Envelope) (to
 	}
 
 	// An empty UserID means there's no state: the token doesn't exist (or its state already expired and was purged)
-	if state.UserID == "" || state.ExpiresAt.Before(time.Now()) {
+	// (Plora change, see CHANGES.md: a sign-up code or ticket has SignUpEmail instead of a UserID)
+	if (state.UserID == "" && state.SignUpEmail == "") || state.ExpiresAt.Before(time.Now()) {
 		return tokenConsumeResponse{
 			Status: tokenConsumeNotFound,
 		}, nil

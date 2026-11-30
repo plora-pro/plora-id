@@ -263,6 +263,7 @@ func initServices(
 		UserProvider: svc.userService,
 		EmailSender:  svc.emailModule,
 		AppConfig:    svc.appConfigService,
+		UserCreator:  svc.userService, // Plora change, see CHANGES.md ("Sign-up by email code")
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to create one-time access module: %w", err)

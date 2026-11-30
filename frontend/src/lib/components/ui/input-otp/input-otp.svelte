@@ -22,6 +22,7 @@
 		'cn-input-otp-input flex items-center gap-2 disabled:cursor-not-allowed has-disabled:opacity-50',
 		className
 	)}
-	{...restProps}
 	inputmode="text"
+	{...restProps}
 />
+<!-- Plora change, see CHANGES.md ("Numeric login codes"): inputmode moved before restProps, so a page can ask for the numeric keypad -->

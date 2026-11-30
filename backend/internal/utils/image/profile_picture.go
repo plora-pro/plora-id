@@ -88,7 +88,8 @@ func centerSquare(img image.Image) image.Image {
 }
 
 var loadInitialsFont = sync.OnceValues(func() (*opentype.Font, error) {
-	fontBytes, err := resources.FS.ReadFile("fonts/Gloock.ttf")
+	// Plora change, see CHANGES.md ("DM Sans font"): DM Sans SemiBold instead of Gloock
+	fontBytes, err := resources.FS.ReadFile("fonts/DMSans-SemiBold.ttf")
 	if err != nil {
 		return nil, fmt.Errorf("failed to read font file: %w", err)
 	}

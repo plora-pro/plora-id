@@ -69,3 +69,9 @@ dist/
 # Vite+ generated git hook dispatcher
 .vite-hooks/_
 .vitest/
+
+# (RPMI): plora-id: build output, local-run.sh's pid and log, and local-container.env (holds the secrets).
+/build/
+/build-scripts/local-run.pid
+/build-scripts/local-run.log
+/build-scripts/local-container.env

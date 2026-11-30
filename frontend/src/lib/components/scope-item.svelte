@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import Checkbox from '#lib/components/ui/checkbox/checkbox.svelte';
 	import * as Item from '#lib/components/ui/item/index.js';
 	import { cn } from '#lib/utils/style.js';
@@ -9,10 +10,11 @@
 		name: string;
 		description: string;
 		selected?: boolean;
+		required?: boolean;
 		onSelectedChange?: (selected: boolean) => void;
 	}
 
-	let { icon, name, description, selected = true, onSelectedChange }: Props = $props();
+	let { icon, name, description, selected = true, required = false, onSelectedChange }: Props = $props();
 
 	const SvelteComponent = $derived(icon);
 </script>
@@ -22,7 +24,12 @@
 		<SvelteComponent class="size-5" />
 	</Item.Media>
 	<Item.Content class="text-start">
-		<Item.Title class="font-semibold">{name}</Item.Title>
+		<Item.Title class="font-semibold">
+            {name}
+            {#if required}
+                <span class="text-muted-foreground ml-2 text-xs font-normal">{m.scope_required()}</span>
+            {/if}
+        </Item.Title>
 		<Item.Description>{description}</Item.Description>
 	</Item.Content>
 {/snippet}
@@ -33,15 +40,18 @@
 		{#snippet child({ props })}
 			<label
 				{...props}
-				class={cn(props.class as string, 'cursor-pointer', !selected && 'opacity-60')}
+				class={cn(props.class as string, required ? 'cursor-default' : 'cursor-pointer', !selected && 'opacity-60')}
 				data-testid="scope-item"
 			>
 				{@render content()}
 				<Item.Actions>
 					<Checkbox
 						aria-label={name}
-						checked={selected}
-						onCheckedChange={(checked: boolean) => onSelectedChange(checked)}
+						checked={required || selected}
+						disabled={required}
+						onCheckedChange={(checked: boolean) => {
+                            if (!required) onSelectedChange(checked);
+                        }}
 					/>
 				</Item.Actions>
 			</label>

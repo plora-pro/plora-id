@@ -56,6 +56,7 @@ const (
 )
 
 type EnvConfigSchema struct {
+	OidcRequiredScopes        string `env:"OIDC_REQUIRED_SCOPES"`
 	AppEnv                    AppEnv `env:"APP_ENV" options:"toLower"`
 	EncryptionKey             []byte `env:"ENCRYPTION_KEY" options:"file"`
 	AppURL                    string `env:"APP_URL" options:"toLower,trimTrailingSlash"`
@@ -218,6 +219,17 @@ func parseEnvConfig() error {
 
 // ValidateEnvConfig checks the EnvConfig for required fields and valid values
 func ValidateEnvConfig(config *EnvConfigSchema) error {
+	// Reject malformed scope policies instead of silently weakening an app's consent requirement
+	for entry := range strings.SplitSeq(config.OidcRequiredScopes, ";") {
+		if strings.TrimSpace(entry) == "" {
+			continue
+		}
+		id, scopes, ok := strings.Cut(entry, ":")
+		if !ok || strings.TrimSpace(id) == "" || len(strings.Fields(strings.ReplaceAll(scopes, ",", " "))) == 0 {
+			return errors.New("OIDC_REQUIRED_SCOPES must use client-id:scope scope entries separated by semicolons")
+		}
+	}
+
 	if shouldSkipEnvValidation(os.Args) {
 		return nil
 	}

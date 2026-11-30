@@ -1343,3 +1343,23 @@ func TestAuthorizationServiceSkipConsentHonorsPromptConsent(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, interactionSession.ConsentRequired)
 }
+
+func TestEmailSignInCanCompleteReauthenticationOnlyWhenFresh(t *testing.T) {
+	now := time.Now().UTC()
+	userID := "user"
+	newSession := func() *InteractionSession {
+		return &InteractionSession{Base: model.Base{CreatedAt: datatype.DateTime(now.Add(-time.Minute))}, UserID: &userID, ReauthenticationRequired: true}
+	}
+	service := &authorizationService{}
+	session := newSession()
+	require.NoError(t, service.completeReauthenticationStep(context.Background(), session, userID, "", now))
+	require.False(t, session.ReauthenticationRequired)
+	require.Equal(t, now, session.ReauthenticatedAt.UTC())
+	for _, authenticated := range []time.Time{time.Time{}, now.Add(-2 * time.Minute), now.Add(-time.Minute)} {
+		session = newSession()
+		require.Error(t, service.completeReauthenticationStep(context.Background(), session, userID, "", authenticated))
+		require.True(t, session.ReauthenticationRequired)
+	}
+	session = newSession()
+	require.Error(t, service.completeReauthenticationStep(context.Background(), session, "someone-else", "", now))
+}

@@ -112,6 +112,7 @@ export type OidcClientLogoPreset = {
 };
 
 export type OidcDeviceCodeInfo = {
+	requiredScopes?: string[];
 	scope: string[];
 	scopeInfo: InteractionScopeInfo[];
 	authorizationRequired: boolean;
@@ -143,6 +144,7 @@ export type InteractionClient = Pick<
 >;
 
 export type InteractionSession = {
+	requiredScopes?: string[];
 	id: string;
 	scopes: string[];
 	scopeInfo: InteractionScopeInfo[];

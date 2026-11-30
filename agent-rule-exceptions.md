@@ -1,0 +1,93 @@
+# plora-id agent rule exceptions
+
+Where plora-id differs from the shared rules in `../../agent-rules/` (see `agent-rules-root.md` section 9). Each
+entry overrides the named rule, for plora-id only. plora-id is a fork of Pocket ID, so most entries keep
+upstream's way of doing things where changing it would make every upstream merge harder.
+
+## build-deploy.md: build.sh `jar` builds a Go binary
+
+- **Overrides:** [build-deploy.md, build.sh](../../agent-rules/build-deploy.md#buildsh) and
+  [local-run.sh](../../agent-rules/build-deploy.md#local-runsh): "the backend binary (Spring Boot jar)".
+- **Instead:** the backend is Pocket ID's single Go binary, with the SvelteKit frontend embedded in it.
+  `build-scripts/build.sh jar` builds it into `build/plora-id` (git-ignored), inside Docker from the Dockerfile's
+  `backend-builder` stage; wherever the rules say "the jar", they mean that binary. The argument keeps the name
+  `jar`, as the rules allow for projects without a jar. `local-run.sh` waits for Pocket ID's log line
+  `Server listening` as its start check.
+- **Why:** Pocket ID is a Go project; building inside Docker means the host needs neither Go nor pnpm.
+- **Date:** 2026-12-01.
+
+## monolith.md and spring-boot.md: upstream layout and stack
+
+- **Overrides:** [monolith.md](../../agent-rules/monolith.md) (project layout, `<project>-backend` and
+  `<app>-frontend` folders, recommended stacks) and [spring-boot.md](../../agent-rules/spring-boot.md).
+- **Instead:** upstream Pocket ID's layout and stack stay as they are: `backend/` (Go), `frontend/` (SvelteKit),
+  `email-templates/`, `tests/`, `docker/` at the repository root.
+- **Why:** it is a fork; moving upstream's folders would make every upstream merge a conflict.
+- **Date:** 2026-12-01.
+
+## build-deploy.md: the Dockerfile is upstream's `docker/Dockerfile`
+
+- **Overrides:** [build-deploy.md, build.sh](../../agent-rules/build-deploy.md#buildsh) and the build templates in
+  [github-deployment.md](../../agent-rules/github-deployment.md#the-build-workflow), which assume a `Dockerfile`
+  at the repository root.
+- **Instead:** `build.sh` builds with upstream's `docker/Dockerfile` (build context: the repository root). The
+  only change to it is the package mirror (CHANGES.md, change 12). Upstream's `docker/Dockerfile-distroless` and
+  `docker/Dockerfile-prebuilt` are not used.
+- **Why:** keeps upstream's build, so upstream merges keep working.
+- **Date:** 2026-12-01.
+
+## build-deploy.md: upstream version numbers stay
+
+- **Overrides:** [build-deploy.md, The VERSION file is the single source](../../agent-rules/build-deploy.md#the-version-file-is-the-single-source)
+  ("the only place a version is written"; npm `version` fields left at `0.0.0`).
+- **Instead:** `VERSION` is the release version of plora-id, used for image tags, OCI labels and `v<version>` git
+  tags. Upstream's `.version` file (`2.19.3`, compiled into the binary and shown in the admin UI as Pocket ID's
+  version) and the `version` fields in upstream's `package.json` files are left as upstream has them. The
+  repository also carries upstream's own `v*` tags (`v2.19.3`, ...); they don't match `yyyy.mm.dd.N`, so the
+  version tooling (bump-version.sh, the build workflow's backstop) ignores them.
+- **Why:** they tell which Pocket ID release the fork is based on, and changing them would conflict with every
+  upstream merge.
+- **Date:** 2026-12-01.
+
+## build-deploy.md: package mirror covers npm only
+
+- **Overrides:** [build-deploy.md, build.sh](../../agent-rules/build-deploy.md#buildsh) ("downloads npm, PyPI,
+  Maven and apt packages through the team's package mirror").
+- **Instead:** with `PACKAGE_MIRROR` set, only the pnpm install (npm packages) goes through Nexus. Go modules
+  come from the public Go proxy, the Alpine packages (`apk`) of the runtime stage from Alpine's servers, and the
+  frontend stage's base image from `ghcr.io`.
+- **Why:** Nexus has no Go, Alpine or ghcr.io proxy set up. The Go module and pnpm store cache mounts keep
+  repeated downloads low.
+- **Date:** 2026-12-01.
+
+## github-deployment.md: deploy app check
+
+- **Overrides:** [github-deployment.md, The deploy workflow](../../agent-rules/github-deployment.md#the-deploy-workflow)
+  ("the app's LAN URL must answer 200 or a redirect", and the template's `first` container of the service).
+- **Instead:** `APP_URL` is Pocket ID's health endpoint `http://192.168.0.101:11784/healthz`, which answers
+  **204** when healthy; the check accepts 200 or 204. The Dokploy compose service has three containers (the app,
+  `db` and `mail`), so the check picks the app container by name (compose service `plora-id`, container name
+  ending in `-plora-id-<n>`) instead of the first one in the list.
+- **Why:** `/healthz` is upstream's health endpoint and returns no content; the first container in Dokploy's list
+  may be the database or mail container.
+- **Date:** 2026-12-01.
+
+## documentation.md: Plora changes in upstream code
+
+- **Overrides:** [documentation.md, One-line comments with a doc tag](../../agent-rules/documentation.md#one-line-comments-with-a-doc-tag)
+  and [Documentation lives outside the code](../../agent-rules/documentation.md#documentation-lives-outside-the-code).
+- **Instead:** upstream's own code keeps its comment style. A Plora change inside upstream code is marked with a
+  comment starting `Plora change, see CHANGES.md` (naming the change), and is documented in `CHANGES.md`, not in
+  `documents/code-docs/`. The project's own files (build scripts, workflows, the Dockerfile's package mirror lines)
+  follow documentation.md: one-line tagged comments, documented in `documents/code-docs/`.
+- **Why:** CHANGES.md is the list to replay on every upstream upgrade; one place for all of it keeps that safe.
+- **Date:** 2026-12-01.
+
+## agent-rules-root.md: upstream's AGENTS.md
+
+- **Overrides:** [agent-rules-root.md, section 9](../../agent-rules/agent-rules-root.md#9-project-exceptions)
+  (a project's `AGENTS.md` is its pointer to the rules).
+- **Instead:** `AGENTS.md` is upstream's, with a short Plora section at the top pointing to the rules and this file
+  (CHANGES.md, change 11).
+- **Why:** upstream's notes on building and testing Pocket ID stay useful.
+- **Date:** 2026-12-01.

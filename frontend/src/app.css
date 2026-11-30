@@ -147,7 +147,8 @@
 	--color-sidebar-ring: var(--sidebar-ring);
 
 	/* Font */
-	--font-gloock: 'gloock', serif;
+	/* Plora change, see CHANGES.md ("DM Sans font"): headings use DM Sans (upstream: the class font-gloock and the font Gloock) */
+	--font-heading: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
 	--color-sidebar: var(--sidebar);
 	--color-chart-5: var(--chart-5);
 	--color-chart-4: var(--chart-4);
@@ -172,9 +173,21 @@
 		@apply cursor-pointer;
 	}
 
+	/* Plora change, see CHANGES.md ("DM Sans font"): DM Sans replaces Gloock, self-hosted (the CSP allows fonts from 'self' only) */
 	@font-face {
-		font-family: 'Gloock';
-		src: url('/fonts/Gloock-Regular.woff') format('woff');
+		font-family: 'DM Sans';
+		font-style: normal;
+		font-weight: 100 1000;
+		font-display: swap;
+		src: url('/fonts/DMSans-Variable.woff2') format('woff2');
+	}
+
+	/* Every heading and card title, including those upstream styles without font-heading */
+	h1,
+	h2,
+	h3,
+	[data-slot='card-title'] {
+		font-family: var(--font-heading);
 	}
 }
 

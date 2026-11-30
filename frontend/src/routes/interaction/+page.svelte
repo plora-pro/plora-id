@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { refreshAll } from '$app/navigation';
+	import { goto } from '$app/navigation';
 	import FormattedMessage from '#lib/components/formatted-message.svelte';
 	import SignInWrapper from '#lib/components/login-wrapper.svelte';
 	import ScopeList from '#lib/components/scope-list.svelte';
@@ -14,8 +14,7 @@
 	import type { InteractionStep } from '#lib/types/oidc.type.ts';
 	import { cachedProfilePicture } from '#lib/utils/cached-image-util.ts';
 	import { getClientIDHost } from '#lib/utils/client-id-util.ts';
-	import { getAxiosErrorCode, getWebauthnErrorMessage } from '#lib/utils/error-util.ts';
-	import { startAuthentication } from '@simplewebauthn/browser';
+	import { getAxiosErrorCode, getAxiosErrorMessage } from '#lib/utils/error-util.ts';
 	import { slide } from 'svelte/transition';
 	import ClientProviderImages from '../authorize/components/client-provider-images.svelte';
 	import type { PageProps } from './$types';
@@ -46,51 +45,31 @@
 	});
 	const primaryName = $derived(fullName || $userStore?.email || '');
 
-	async function useDifferentAccount() {
-		await webauthnService.logout();
-		await completeInteraction('select_account', true);
-		userStore.clearUser();
-		await refreshAll();
-	}
+    async function useDifferentAccount() {
+        await webauthnService.logout();
+        userStore.clearUser();
+        const resume = '/interaction?' + new URLSearchParams({ interaction: interactionSession.id, email_account: 'true' });
+        await goto('/login?redirect=' + encodeURIComponent(resume));
+    }
 
 	async function handlePipeline() {
 		isLoading = true;
 		errorMessage = null;
 		errorCode = undefined;
 		try {
-			if (!$userStore) {
-				await authenticate();
-			}
-
-			if (currentStep === 'reauthenticate') {
-				await reauthenticate();
-			}
+            if (!$userStore || currentStep === 'authenticate' || currentStep === 'reauthenticate') {
+                // Reload the interaction loader, which routes authentication through email-first login
+                window.location.reload();
+                return;
+            }
 
 			await completeInteraction(currentStep!);
 		} catch (e) {
 			success = false;
-			errorMessage = getWebauthnErrorMessage(e);
+			errorMessage = getAxiosErrorMessage(e);
 			errorCode = getAxiosErrorCode(e);
 		} finally {
 			isLoading = false;
-		}
-	}
-
-	async function authenticate() {
-		const loginOptions = await webauthnService.getLoginOptions();
-		const authResponse = await startAuthentication({ optionsJSON: loginOptions });
-		const user = await webauthnService.finishLogin(authResponse);
-		await userStore.setUser(user);
-		await refreshAll();
-	}
-
-	async function reauthenticate() {
-		try {
-			await webauthnService.reauthenticate();
-		} catch {
-			const loginOptions = await webauthnService.getLoginOptions();
-			const authResponse = await startAuthentication({ optionsJSON: loginOptions });
-			await webauthnService.reauthenticate(authResponse);
 		}
 	}
 
@@ -122,7 +101,7 @@
 
 <SignInWrapper showAlternativeSignInMethodButton={$userStore == null}>
 	<ClientProviderImages client={interactionSession.client} {success} error={!!errorMessage} />
-	<h1 class="font-gloock mt-5 text-3xl font-bold sm:text-4xl">
+	<h1 class="font-heading mt-5 text-3xl font-bold sm:text-4xl">
 		{m.sign_in_to({ name: interactionSession.client.name })}
 	</h1>
 	<p class="text-muted-foreground mt-2 mb-10">
@@ -199,6 +178,7 @@
 					<ScopeList
 						scopes={interactionSession.scopes || []}
 						scopeInfo={interactionSession.scopeInfo ?? []}
+						requiredScopes={interactionSession.requiredScopes ?? []}
 						bind:selectedScopes
 					/>
 				</Card.Content>

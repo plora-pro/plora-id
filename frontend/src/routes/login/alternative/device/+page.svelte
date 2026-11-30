@@ -137,7 +137,7 @@
 	<div class="flex justify-center">
 		<LoginLogoErrorSuccessIndicator error={!!errorMessage} />
 	</div>
-	<h1 class="font-gloock mt-5 text-2xl font-bold sm:text-4xl">
+	<h1 class="font-heading mt-5 text-2xl font-bold sm:text-4xl">
 		{m.sign_in_with_another_device()}
 	</h1>
 	<p class="text-muted-foreground mt-2">
