@@ -657,7 +657,7 @@ func (s *authorizationService) applyInteractionStep(ctx context.Context, interac
 		interactionSession.AccountSelectionRequired = false
 		return nil
 	case interactionStepReauthenticate:
-		return s.completeReauthenticationStep(ctx, interactionSession, userID, reauthenticationToken)
+		return s.completeReauthenticationStep(ctx, interactionSession, userID, reauthenticationToken, authenticationTime)
 	case interactionStepConsent:
 		return s.completeConsentStep(ctx, interactionSession, userID, approvedScopes, meta)
 	default:
@@ -665,13 +665,24 @@ func (s *authorizationService) applyInteractionStep(ctx context.Context, interac
 	}
 }
 
-func (s *authorizationService) completeReauthenticationStep(ctx context.Context, interactionSession *InteractionSession, userID, reauthenticationToken string) error {
+func (s *authorizationService) completeReauthenticationStep(ctx context.Context, interactionSession *InteractionSession, userID, reauthenticationToken string, authenticationTime time.Time) error {
 	if err := bindInteractionSessionUser(interactionSession, userID); err != nil {
 		return err
+	}
+	// Plora change: accept a fresh full sign-in, but never reuse authentication older than this interaction
+	started := interactionSession.CreatedAt.UTC()
+	if started.IsZero() {
+		started = interactionSession.RequestedAt.UTC()
+	}
+	if !started.IsZero() && !authenticationTime.IsZero() && authenticationTime.After(started) {
+		interactionSession.ReauthenticationRequired = false
+		interactionSession.ReauthenticatedAt = new(datatype.DateTime(authenticationTime))
+		return nil
 	}
 	if reauthenticationToken == "" {
 		return apperror.MissingField("reauthenticationToken")
 	}
+
 	reauthenticatedAt, err := s.reauth.ConsumeReauthenticationToken(ctx, dbFromContext(ctx, s.db), reauthenticationToken, userID)
 	if err != nil {
 		return err
