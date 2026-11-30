@@ -44,6 +44,7 @@ type Dependencies struct {
 	UserProvider UserProvider
 	EmailSender  EmailSender
 	AppConfig    appconfig.AppConfigResolver
+	UserCreator  UserCreator // Plora change, see CHANGES.md ("Sign-up by email code")
 }
 
 type Module struct {
@@ -73,4 +74,6 @@ func (m *Module) RegisterRoutes(r *authz.Router, exchangeRateLimit, emailRateLim
 	r.POST("/users/:id/one-time-access-email", authz.UsersWrite, httpserver.Handle(m.handler.requestEmailAsAdmin))
 	r.Public().POST("/one-time-access-token/:token", exchangeRateLimit, httpserver.Handle(m.handler.exchangeToken))
 	r.Public().POST("/one-time-access-email", emailRateLimit, httpserver.Handle(m.handler.requestEmailAsUnauthenticatedUser))
+	// Plora change, see CHANGES.md ("Sign-up by email code")
+	r.Public().POST("/one-time-access-signup", exchangeRateLimit, httpserver.Handle(m.handler.completeSignUp))
 }

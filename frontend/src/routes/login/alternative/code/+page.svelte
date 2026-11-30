@@ -3,6 +3,7 @@
 	// - "Resend login code": a resend button, available 60 seconds after each code is sent;
 	// - "Optional passkey setup after a login code": a user without a passkey is offered to set one up
 	//   (or skip) before continuing to where they were going;
+	// - "Sign-up by email code": for an address without an account, the code leads to the sign-up page;
 	// - "Numeric login codes": the code is 6 digits, and there is no "I have a longer code" option.
 	//   A longer code still works when it comes in the page's link (an admin's login link, /lc/<code>).
 	import { afterNavigate, goto } from '$app/navigation';
@@ -16,6 +17,7 @@
 	import { getAxiosErrorMessage } from '#lib/utils/error-util.ts';
 	import { preventDefault } from '#lib/utils/event-util.ts';
 	import {
+		exchangeLoginCode,
 		resendWaitSeconds,
 		sendLoginCode,
 		sentCodeEmail
@@ -58,7 +60,12 @@
 		if (!codeComplete) return;
 		isLoading = true;
 		try {
-			const user = await userService.exchangeOneTimeAccessToken(code);
+			const user = await exchangeLoginCode(code);
+			if (!user) {
+				// A new address: create the account first
+				await goto('/login/register?redirect=' + encodeURIComponent(data.redirect));
+				return;
+			}
 			await userStore.setUser(user);
 
 			// A user without a passkey is offered to set one up before continuing

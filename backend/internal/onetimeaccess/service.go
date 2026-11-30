@@ -44,6 +44,7 @@ type Service struct {
 	emailSender  EmailSender
 	emailLimit   *emailLimiter // Plora change, see CHANGES.md
 	codeAttempts *codeAttempts // Plora change, see CHANGES.md
+	userCreator  UserCreator   // Plora change, see CHANGES.md
 }
 
 func newService(deps Dependencies, actorService *actor.Service) *Service {
@@ -56,6 +57,7 @@ func newService(deps Dependencies, actorService *actor.Service) *Service {
 		emailSender:  deps.EmailSender,
 		emailLimit:   newEmailLimiter(),
 		codeAttempts: newCodeAttempts(),
+		userCreator:  deps.UserCreator,
 	}
 }
 
@@ -83,8 +85,9 @@ func (s *Service) RequestOneTimeAccessEmailAsUnauthenticatedUser(ctx context.Con
 	var userId string
 	err := s.db.Model(&model.User{}).Select("id").Where("email = ?", email).First(&userId).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		// Return a dummy device token that looks like a real one so the response does not reveal whether the email is registered
-		return utils.GenerateRandomAlphanumericString(deviceTokenLength)
+		// Plora change, see CHANGES.md ("Sign-up by email code"): an address without an account gets a sign-up code.
+		// The response looks the same either way, so it still doesn't reveal whether the address is registered.
+		return s.requestSignUpEmail(ctx, email, redirectPath, dbConfig)
 	} else if err != nil {
 		return "", err
 	}
@@ -209,6 +212,11 @@ func (s *Service) ExchangeToken(ctx context.Context, dbConfig *appconfig.AppConf
 		// All good, continue below
 	default:
 		return model.User{}, model.LoginTokens{}, fmt.Errorf("unexpected status from one-time access token actor: %s", consumeRes.Status)
+	}
+
+	// Plora change, see CHANGES.md ("Sign-up by email code"): a sign-up code is answered with a sign-up ticket
+	if consumeRes.State.UserID == "" && consumeRes.State.SignUpEmail != "" {
+		return model.User{}, model.LoginTokens{}, s.signUpTicketFor(ctx, consumeRes.State.SignUpEmail)
 	}
 
 	// The token has now been consumed. From this point on, if we hit an error we compensate by restoring the token (this is best-effort).

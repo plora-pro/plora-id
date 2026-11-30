@@ -1,6 +1,7 @@
 package onetimeaccess
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
@@ -151,6 +152,55 @@ func (h *handler) exchangeToken(c *gin.Context) error {
 	deviceToken, _ := c.Cookie(cookie.DeviceTokenCookieName)
 	browserToken, _ := c.Cookie(cookie.KnownBrowserCookieName)
 	user, tokens, err := h.service.ExchangeToken(c.Request.Context(), cfg, loginCode, deviceToken, c.ClientIP(), c.Request.UserAgent(), browserToken)
+	// Plora change, see CHANGES.md ("Sign-up by email code"): a sign-up code is answered with a ticket, not a session
+	var signUp *SignUpRequiredError
+	if errors.As(err, &signUp) {
+		c.JSON(http.StatusOK, signUpRequiredDto{SignUpRequired: true, Ticket: signUp.Ticket, Email: signUp.Email})
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+
+	var userDto dto.UserDto
+	err = dto.MapStruct(user, &userDto)
+	if err != nil {
+		return err
+	}
+
+	maxAge := int(cfg.SessionDuration.AsDurationMinutes().Seconds())
+	cookie.AddAccessTokenCookie(c, maxAge, tokens.AccessToken)
+	if tokens.KnownBrowserToken != "" {
+		cookie.AddKnownBrowserCookie(c, tokens.KnownBrowserToken, int(auditlogs.KnownBrowserLifetime.Seconds()))
+	}
+
+	c.JSON(http.StatusOK, userDto)
+	return nil
+}
+
+// completeSignUp godoc
+// Plora change, see CHANGES.md ("Sign-up by email code")
+// @Summary Complete a sign-up started with an email code
+// @Description Create the account for a sign-up ticket, with the user's first name, last name and username, and sign in
+// @Tags Users
+// @Accept json
+// @Produce json
+// @Success 200 {object} dto.UserDto
+// @Router /api/one-time-access-signup [post]
+func (h *handler) completeSignUp(c *gin.Context) error {
+	cfg, err := h.appConfig.GetConfig(c.Request.Context())
+	if err != nil {
+		return fmt.Errorf("error loading app configuration: %w", err)
+	}
+
+	var input signUpCompleteDto
+	err = httpserver.BindJSON(c, &input)
+	if err != nil {
+		return err
+	}
+
+	browserToken, _ := c.Cookie(cookie.KnownBrowserCookieName)
+	user, tokens, err := h.service.CompleteSignUp(c.Request.Context(), cfg, input, c.ClientIP(), c.Request.UserAgent(), browserToken)
 	if err != nil {
 		return err
 	}
