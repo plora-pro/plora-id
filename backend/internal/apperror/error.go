@@ -21,6 +21,7 @@ const (
 	CodeForbidden                       Code = "forbidden"
 	CodeInvalidToken                    Code = "invalid_token"
 	CodeRateLimited                     Code = "rate_limited"
+	CodeLoginCodeEmailLimit             Code = "login_code_email_limit"       // Plora change, see CHANGES.md
 	CodeFileTooLarge                    Code = "file_too_large"
 	CodeInvalidImage                    Code = "invalid_image"
 	CodeInvalidWebAuthnResponse         Code = "invalid_webauthn_response"

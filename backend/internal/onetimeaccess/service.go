@@ -42,6 +42,7 @@ type Service struct {
 	signer       TokenService
 	auditLog     AuditLogger
 	emailSender  EmailSender
+	emailLimit   *emailLimiter // Plora change, see CHANGES.md
 }
 
 func newService(deps Dependencies, actorService *actor.Service) *Service {
@@ -52,6 +53,7 @@ func newService(deps Dependencies, actorService *actor.Service) *Service {
 		signer:       deps.Signer,
 		auditLog:     deps.AuditLog,
 		emailSender:  deps.EmailSender,
+		emailLimit:   newEmailLimiter(),
 	}
 }
 
@@ -67,6 +69,11 @@ func (s *Service) RequestOneTimeAccessEmailAsAdmin(ctx context.Context, dbConfig
 func (s *Service) RequestOneTimeAccessEmailAsUnauthenticatedUser(ctx context.Context, dbConfig *appconfig.AppConfigModel, email, redirectPath string) (string, error) {
 	if !dbConfig.EmailOneTimeAccessAsUnauthenticatedEnabled.IsTrue() {
 		return "", apperror.OneTimeAccessDisabled()
+	}
+
+	// Plora change, see CHANGES.md: at most 2 login code emails per address every 10 minutes
+	if err := s.emailLimit.allow(email); err != nil {
+		return "", err
 	}
 
 	var userId string
