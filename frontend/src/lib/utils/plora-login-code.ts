@@ -3,6 +3,9 @@
 import UserService from '#lib/services/user-service.ts';
 import { getAxiosErrorCode, getAxiosErrorMessage } from '#lib/utils/error-util.ts';
 
+/** Seconds after a code is sent before another one can be requested */
+export const RESEND_AFTER_SECONDS = 60;
+
 const storageKey = 'plora-login-code';
 
 type SentCode = { email: string; sentAt: number };
@@ -19,6 +22,14 @@ function read(): SentCode | undefined {
 /** The address the last code was sent to in this tab, if any */
 export function sentCodeEmail(): string | undefined {
 	return read()?.email;
+}
+
+/** Seconds left before another code can be requested, 0 when it can be requested now */
+export function resendWaitSeconds(): number {
+	const sent = read();
+	if (!sent) return 0;
+	const elapsed = Math.floor((Date.now() - sent.sentAt) / 1000);
+	return Math.max(0, RESEND_AFTER_SECONDS - elapsed);
 }
 
 /**

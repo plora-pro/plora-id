@@ -704,5 +704,9 @@
 	"plora_sign_in_with_passkey_or_email": "Sign in with a code sent to your email. You can also use a passkey.",
 	"plora_sign_in_with_passkey": "Sign in with passkey",
 	"plora_passkey_failed_use_email": "You can sign in with a code sent to your email instead",
-	"plora_send_otp_code": "Send OTP code"
+	"plora_send_otp_code": "Send OTP code",
+	"plora_enter_the_code_sent_to": "Enter the code we sent to {email}. It works in this browser only.",
+	"plora_resend_code_in": "You can resend the code in {seconds} s",
+	"plora_resend_code": "Resend code",
+	"plora_new_code_sent": "A new code was sent to {email}."
 }

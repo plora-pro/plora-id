@@ -1,5 +1,8 @@
 <script lang="ts">
+	// Plora changes, see CHANGES.md:
+	// - "Resend login code": a resend button, available 60 seconds after each code is sent;
 	import { afterNavigate, goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import SignInWrapper from '#lib/components/login-wrapper.svelte';
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import * as InputOTP from '#lib/components/ui/input-otp/index.js';
@@ -10,6 +13,11 @@
 	import userStore from '#lib/stores/user-store.js';
 	import { getAxiosErrorMessage } from '#lib/utils/error-util.ts';
 	import { preventDefault } from '#lib/utils/event-util.ts';
+	import {
+		resendWaitSeconds,
+		sendLoginCode,
+		sentCodeEmail
+	} from '#lib/utils/plora-login-code.ts';
 	import { onMount } from 'svelte';
 	import LoginLogoErrorSuccessIndicator from '../../components/login-logo-error-success-indicator.svelte';
 
@@ -17,7 +25,7 @@
 	let code = $state(data.code ?? '');
 	let isLoading = $state(false);
 	let error: string | undefined = $state();
-	let backHref = $state('/login/alternative');
+	let backHref = $state('/login' + page.url.search);
 	const shortCodeLength = 6;
 	const longCodeLength = 12;
 
@@ -30,7 +38,14 @@
 
 	const userService = new UserService();
 
-	// If the previous page is a Pocket ID page, go back there instead of the generic alternative login page
+	// Resend: only offered when this tab sent the code, so the address is known
+	const sentTo = sentCodeEmail();
+	let resendIn = $state(resendWaitSeconds());
+	let resending = $state(false);
+	let resendMessage: string | undefined = $state();
+	let resendError: string | undefined = $state();
+
+	// If the previous page is a Pocket ID page, go back there instead of the sign-in page
 	afterNavigate((e) => {
 		if (e.from?.url?.pathname && !e.shallow) {
 			backHref = e.from.url.pathname + e.from.url.search;
@@ -57,10 +72,26 @@
 		isLoading = false;
 	}
 
+	async function resend() {
+		if (!sentTo || resendIn > 0) return;
+		resending = true;
+		resendMessage = undefined;
+		resendError = await sendLoginCode(sentTo, page.url.searchParams.get('redirect') || undefined);
+		resending = false;
+		if (!resendError) {
+			code = '';
+			error = undefined;
+			resendMessage = m.plora_new_code_sent({ email: sentTo });
+			resendIn = resendWaitSeconds();
+		}
+	}
+
 	onMount(() => {
+		const timer = setInterval(() => (resendIn = resendWaitSeconds()), 1000);
 		if (code) {
 			authenticate();
 		}
+		return () => clearInterval(timer);
 	});
 </script>
 
@@ -77,6 +108,8 @@
 		<p class="text-muted-foreground mt-2">
 			{error}. {m.please_try_again()}
 		</p>
+	{:else if sentTo}
+		<p class="text-muted-foreground mt-2">{m.plora_enter_the_code_sent_to({ email: sentTo })}</p>
 	{:else}
 		<p class="text-muted-foreground mt-2">{m.enter_the_code_you_received_to_sign_in()}</p>
 	{/if}
@@ -125,5 +158,21 @@
 				{m.submit()}
 			</Button>
 		</div>
+		{#if sentTo}
+			<div class="mt-5 flex flex-col items-center gap-1 text-sm">
+				{#if resendIn > 0}
+					<p class="text-muted-foreground">{m.plora_resend_code_in({ seconds: resendIn })}</p>
+				{:else}
+					<Button size="sm" variant="ghost" type="button" isLoading={resending} onclick={resend}>
+						{m.plora_resend_code()}
+					</Button>
+				{/if}
+				{#if resendError}
+					<p class="text-destructive">{resendError}</p>
+				{:else if resendMessage}
+					<p class="text-muted-foreground">{resendMessage}</p>
+				{/if}
+			</div>
+		{/if}
 	</form>
 </SignInWrapper>
