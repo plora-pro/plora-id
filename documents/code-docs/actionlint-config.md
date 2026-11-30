@@ -1,0 +1,9 @@
+# (AHZN) .github/actionlint.yaml
+
+Configuration for [actionlint](https://github.com/rhysd/actionlint), the workflow linter run before every workflow
+change is pushed. It declares `dokploy`, the custom label of the organization's self-hosted runner
+(`dokploy-runner-1`); without it actionlint rejects `runs-on: [self-hosted, dokploy]`.
+
+Run it with the image already on the development machine:
+`docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7 -no-color` (the image includes shellcheck, which
+checks the `run:` scripts).

@@ -1,0 +1,221 @@
+# (UKNX): Deploys a release, by hand only, to the Plora ID Dokploy service: makes sure the image exists, points latest at it, redeploys.
+name: plora-id-deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to deploy (yyyy.mm.dd.N). Leave empty to deploy the latest version on main (its VERSION file)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: plora-id-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: deploy
+    runs-on: [self-hosted, dokploy]
+    timeout-minutes: 60
+    env:
+      PROJECT: plora-id
+      DOKPLOY_COMPOSE_ID: A8hEAAI0pIOtCMfzSK31D
+      DOKPLOY_APP_NAME: plora-id-qpf1ar
+      APP_CONTAINER: "-plora-id-[0-9]+$"
+      APP_URL: http://192.168.0.101:11784/healthz
+
+    steps:
+      - name: Docker config folder
+        run: echo "DOCKER_CONFIG=${RUNNER_TEMP}/docker-config" >> "$GITHUB_ENV"
+
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      # (ONBX): Picks the version to deploy and checks that the runner provides the registry and Dokploy settings.
+      - name: Version
+        id: version
+        env:
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+        run: |
+          re='^[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[1-9][0-9]*$'
+          fail() { echo "::error::$*"; exit 1; }
+
+          version="${INPUT_VERSION:-$(tr -d '[:space:]' < VERSION)}"
+          [[ $version =~ $re ]] || fail "version '$version' is not yyyy.mm.dd.N"
+          [ -n "${DOCKER_REGISTRY:-}" ] || fail "The runner provides no DOCKER_REGISTRY"
+          [ -n "${DOKPLOY_URL:-}" ] || fail "The runner provides no DOKPLOY_URL"
+          [ -n "${DOKPLOY_API_KEY:-}" ] || fail "The runner provides no DOKPLOY_API_KEY"
+
+          echo "::add-mask::${DOKPLOY_API_KEY}"
+          {
+            echo "version=${version}"
+            echo "image=${DOCKER_REGISTRY}/${PROJECT}"
+            echo "dokploy_url=${DOKPLOY_URL}"
+            echo "dokploy_api_key=${DOKPLOY_API_KEY}"
+          } >> "$GITHUB_OUTPUT"
+          echo "Deploying ${version}"
+
+      - name: Log in to registry
+        run: |
+          [ -n "${DOCKER_REGISTRY_PASSWORD:-}" ] || { echo "::error::DOCKER_REGISTRY_PASSWORD is not set on the runner"; exit 1; }
+          printf '%s' "$DOCKER_REGISTRY_PASSWORD" | docker login "$DOCKER_REGISTRY" -u "$DOCKER_REGISTRY_USER" --password-stdin
+
+      # (BMSP): Looks for <version> in the registry; only a missing image is built.
+      - name: Registry check
+        id: registry
+        env:
+          IMAGE: ${{ steps.version.outputs.image }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if out=$(docker manifest inspect --insecure "${IMAGE}:${VERSION}" 2>&1); then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "${IMAGE}:${VERSION} is in the registry: not built"
+          elif grep -q "no such manifest" <<<"$out"; then
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "${IMAGE}:${VERSION} is not in the registry: building it"
+          else
+            echo "::error::Could not check the registry: $out"
+            exit 1
+          fi
+
+      # (PQZM): Builds and pushes a missing <version> from its release tag, or from main when main has that VERSION.
+      - name: Build missing image
+        if: steps.registry.outputs.exists == 'false'
+        env:
+          IMAGE: ${{ steps.version.outputs.image }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if git rev-parse -q --verify "refs/tags/v${VERSION}" >/dev/null; then
+            git checkout -q "v${VERSION}"
+          elif [ "$(tr -d '[:space:]' < VERSION)" != "${VERSION}" ]; then
+            echo "::error::No tag v${VERSION} and no matching VERSION: nothing to build ${VERSION} from"
+            exit 1
+          fi
+          build-scripts/build.sh
+          docker tag "${PROJECT}:${VERSION}" "${IMAGE}:${VERSION}"
+          docker push "${IMAGE}:${VERSION}"
+          echo "### Built and pushed \`${IMAGE}:${VERSION}\`" >> "$GITHUB_STEP_SUMMARY"
+
+      # (XBTE): Points latest at <version> in the registry, the tag the Dokploy service runs.
+      - name: Point latest
+        env:
+          IMAGE: ${{ steps.version.outputs.image }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          docker image inspect "${IMAGE}:${VERSION}" >/dev/null 2>&1 || docker pull -q "${IMAGE}:${VERSION}"
+          docker tag "${IMAGE}:${VERSION}" "${IMAGE}:latest"
+          docker push "${IMAGE}:latest"
+          echo "### \`latest\` is \`${IMAGE}:${VERSION}\`" >> "$GITHUB_STEP_SUMMARY"
+
+      # (QTFL): Records the service's newest Dokploy deployment, so the wait step can tell the new one apart.
+      - name: Last deployment
+        id: before
+        env:
+          DOKPLOY_URL: ${{ steps.version.outputs.dokploy_url }}
+          DOKPLOY_API_KEY: ${{ steps.version.outputs.dokploy_api_key }}
+        run: |
+          list=$(curl -fsS -H "x-api-key: ${DOKPLOY_API_KEY}" "${DOKPLOY_URL}/api/deployment.allByCompose?composeId=${DOKPLOY_COMPOSE_ID}")
+          last=$(jq -r 'sort_by(.createdAt) | last | .deploymentId // ""' <<<"$list")
+          echo "deployment_id=${last}" >> "$GITHUB_OUTPUT"
+          echo "Newest deployment before this one: ${last:-none}"
+
+      # (HHZD): Redeploys the Plora ID compose service in Dokploy, which pulls latest.
+      - name: Deploy to Dokploy
+        uses: qbix-tech/dokploy-deploy-action@ce0bb2db07974f1a611ca4f8f1c30786b1897af6 # v1.0.0
+        with:
+          dokploy_url: ${{ steps.version.outputs.dokploy_url }}
+          api_key: ${{ steps.version.outputs.dokploy_api_key }}
+          type: compose
+          compose_id: ${{ env.DOKPLOY_COMPOSE_ID }}
+
+      # (LYSS): Waits up to 10 minutes for the new Dokploy deployment to finish; fails unless it ends "done".
+      - name: Wait for deployment
+        env:
+          DOKPLOY_URL: ${{ steps.version.outputs.dokploy_url }}
+          DOKPLOY_API_KEY: ${{ steps.version.outputs.dokploy_api_key }}
+          BEFORE: ${{ steps.before.outputs.deployment_id }}
+        run: |
+          deadline=$(( $(date +%s) + 600 ))
+          while :; do
+            list=$(curl -fsS -H "x-api-key: ${DOKPLOY_API_KEY}" "${DOKPLOY_URL}/api/deployment.allByCompose?composeId=${DOKPLOY_COMPOSE_ID}")
+            newest=$(jq -c 'sort_by(.createdAt) | last // {}' <<<"$list")
+            id=$(jq -r '.deploymentId // ""' <<<"$newest")
+            status=$(jq -r '.status // ""' <<<"$newest")
+            if [ -n "$id" ] && [ "$id" != "$BEFORE" ]; then
+              case "$status" in
+                done)
+                  echo "Deployment ${id} finished"
+                  echo "### Dokploy deployment \`${id}\` done" >> "$GITHUB_STEP_SUMMARY"
+                  exit 0 ;;
+                running|queued|"") ;;
+                *)
+                  echo "::error::Dokploy deployment ${id} ended '${status}': $(jq -r '.errorMessage // "no error message"' <<<"$newest")"
+                  exit 1 ;;
+              esac
+            fi
+            if (( $(date +%s) >= deadline )); then
+              echo "::error::Dokploy deployment did not finish within 10 minutes (newest: ${id:-none}, status: ${status:-none})"
+              exit 1
+            fi
+            sleep 10
+          done
+
+      # (LFYZ): Checks Plora ID came up: app container running and healthy, /healthz answering, and still so 60 seconds later.
+      - name: Check the app is running
+        env:
+          DOKPLOY_URL: ${{ steps.version.outputs.dokploy_url }}
+          DOKPLOY_API_KEY: ${{ steps.version.outputs.dokploy_api_key }}
+        run: |
+          probe() {
+            local list
+            list=$(curl -fsS -H "x-api-key: ${DOKPLOY_API_KEY}" \
+              "${DOKPLOY_URL}/api/docker.getContainersByAppNameMatch?appName=${DOKPLOY_APP_NAME}&appType=docker-compose") || { state="unknown"; status="Dokploy API error"; http=""; return 1; }
+            app=$(jq -c --arg re "$APP_CONTAINER" 'map(select(.name | test($re))) | first // {}' <<<"$list")
+            state=$(jq -r '.state // "missing"' <<<"$app")
+            status=$(jq -r '.status // ""' <<<"$app")
+            http=$(curl -s -o /dev/null -m 10 -w '%{http_code}' "${APP_URL}" || true)
+            case "$state" in
+              running) ;;
+              created) return 1 ;;
+              *) echo "::error::App container is ${state} (${status})"; exit 1 ;;
+            esac
+            [[ $status == *"(healthy)"* ]] && [[ $http =~ ^(200|204)$ ]]
+          }
+
+          deadline=$(( $(date +%s) + 180 ))
+          until probe; do
+            if (( $(date +%s) >= deadline )); then
+              echo "::error::Plora ID not up within 3 minutes: container ${state} (${status}), ${APP_URL} answered ${http}"
+              exit 1
+            fi
+            sleep 10
+          done
+          echo "Up: container ${state} (${status}), ${APP_URL} answered ${http}; checking again in 60 seconds"
+          sleep 60
+          if ! probe; then
+            echo "::error::Plora ID stopped working within 60 seconds: container ${state} (${status}), ${APP_URL} answered ${http}"
+            exit 1
+          fi
+          echo "### Plora ID is running: ${status}, ${APP_URL} answered ${http}" >> "$GITHUB_STEP_SUMMARY"
+
+      # (ZVQN): Always runs: logs out and removes the run's images, containers and volumes; keeps base images and a capped layer cache.
+      - name: Clean up
+        if: always()
+        run: |
+          docker logout "${DOCKER_REGISTRY:-}" || true
+          rm -rf "$DOCKER_CONFIG"
+          docker container prune -f
+          docker images --format '{{.Repository}}:{{.Tag}}' | grep -E "(^|/)${PROJECT}:" | xargs -r docker rmi -f || true
+          docker image prune -f
+          docker volume prune -af
+          docker builder prune -f --filter until=168h
+          docker builder prune -f --max-used-space 20GB || docker builder prune -f --keep-storage 20GB
+          docker system df

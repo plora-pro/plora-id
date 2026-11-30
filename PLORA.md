@@ -55,8 +55,10 @@ Notes:
 
 Every merge to `main` is built and released by `plora-id-build` (image `<registry>/plora-id:<VERSION>`, git tag
 `v<VERSION>`). Deploying is by hand only, with `plora-id-deploy`, to the Dokploy compose service **Plora ID**: see
-[documents/code-docs/plora-id-deploy.md](documents/code-docs/plora-id-deploy.md). The deployed service's settings
-are in Dokploy; the table below describes local runs.
+[documents/code-docs/plora-id-deploy.md](documents/code-docs/plora-id-deploy.md). The service runs on the Dokploy
+server: the app on LAN port 11784 (public at https://id.plora.pro through the DC101 Cloudflare tunnel), Mailpit on
+11785, and the database `plora_id` on the shared Dokploy PostgreSQL **Postgres General**. Its settings are in
+Dokploy; the table below describes local runs.
 
 ## Configuration
 
