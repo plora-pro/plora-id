@@ -32,7 +32,8 @@
 			icon: LucideMail,
 			title: m.email_login(),
 			description: m.request_a_login_code_via_email(),
-			href: '/login/alternative/email'
+			// Plora change, see CHANGES.md ("Email-first login"): the email form is on the sign-in page
+			href: '/login'
 		});
 	}
 </script>

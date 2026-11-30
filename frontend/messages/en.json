@@ -700,5 +700,9 @@
 	"set_custom_client_id": "Set custom client ID",
 	"confidential_client": "Confidential Client",
 	"confidential_client_description": "Authenticates with a client secret. For apps with a backend that can keep the secret safe.",
-	"public_client_type_description": "Has no client secret and uses PKCE instead. For single-page, mobile and desktop apps."
+	"public_client_type_description": "Has no client secret and uses PKCE instead. For single-page, mobile and desktop apps.",
+	"plora_sign_in_with_passkey_or_email": "Sign in with a code sent to your email. You can also use a passkey.",
+	"plora_sign_in_with_passkey": "Sign in with passkey",
+	"plora_passkey_failed_use_email": "You can sign in with a code sent to your email instead",
+	"plora_send_otp_code": "Send OTP code"
 }
