@@ -25,7 +25,10 @@ command -v docker >/dev/null || fail "docker is not on PATH"
 echo "==> Building the server binary $binary (version $version)"
 rm -rf build
 mkdir -p build
-docker build --provenance=false --build-arg PACKAGE_MIRROR --target backend-builder \
+# PACKAGE_MIRROR and IMAGE_MIRROR (both set on the CI runner) select the Nexus mirrors; unset, the public servers.
+mirror_args=(--build-arg PACKAGE_MIRROR)
+[ -n "${IMAGE_MIRROR:-}" ] && mirror_args+=(--build-arg "GHCR_REGISTRY=${IMAGE_MIRROR}")
+docker build --provenance=false "${mirror_args[@]}" --target backend-builder \
   --iidfile build/.builder-id -f "$dockerfile" .
 builder="$(cat build/.builder-id)"
 cid="$(docker create "$builder")"
@@ -39,8 +42,8 @@ echo "Built $binary"
 
 revision="$(git rev-parse -q --verify HEAD 2>/dev/null || echo unknown)"
 echo "==> Building the Docker image ${project}:${version}"
-# PACKAGE_MIRROR (set on the CI runner) is passed only when it is set; see the Dockerfile's (SEVK).
-docker build --pull --provenance=false --build-arg PACKAGE_MIRROR \
+# The mirrors as above; see the Dockerfile's (SEVK) and (ATHY).
+docker build --pull --provenance=false "${mirror_args[@]}" \
   --label "org.opencontainers.image.version=${version}" \
   --label "org.opencontainers.image.revision=${revision}" \
   --label "org.opencontainers.image.source=https://github.com/plora-pro/plora-id" \

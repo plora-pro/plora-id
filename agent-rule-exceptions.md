@@ -49,16 +49,16 @@ upstream's way of doing things where changing it would make every upstream merge
   upstream merge.
 - **Date:** 2026-12-01.
 
-## build-deploy.md: package mirror covers npm only
+## build-deploy.md: package mirror covers npm, Go and ghcr.io, not apk
 
 - **Overrides:** [build-deploy.md, build.sh](../../agent-rules/build-deploy.md#buildsh) ("downloads npm, PyPI,
   Maven and apt packages through the team's package mirror").
-- **Instead:** with `PACKAGE_MIRROR` set, only the pnpm install (npm packages) goes through Nexus. Go modules
-  come from the public Go proxy, the Alpine packages (`apk`) of the runtime stage from Alpine's servers, and the
-  frontend stage's base image from `ghcr.io`.
-- **Why:** Nexus has no Go, Alpine or ghcr.io proxy set up. The Go module and pnpm store cache mounts keep
-  repeated downloads low.
-- **Date:** 2026-12-01.
+- **Instead:** with `PACKAGE_MIRROR` set, npm packages (pnpm install) and Go modules (`go mod download`) go
+  through Nexus, and with `IMAGE_MIRROR` set the frontend stage's ghcr.io base image too (Nexus `ghcr-proxy`). Only
+  the Alpine packages (`apk`) of the runtime stage still come from Alpine's servers. There are no PyPI, Maven or
+  apt downloads in this build.
+- **Why:** Nexus has no Alpine (apk) proxy set up. The cache mounts keep repeated downloads low.
+- **Date:** 2026-12-01 (Go and ghcr.io added the same day).
 
 ## github-deployment.md: deploy app check
 

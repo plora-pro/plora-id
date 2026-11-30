@@ -73,12 +73,22 @@ it to the base URL of the Nexus repositories (`http://192.168.0.101:11781/reposi
 `--build-arg PACKAGE_MIRROR`. When it is set, the pnpm install runs with
 `npm_config_registry=<mirror>/npm-group/` (pnpm reads the registry from that variable), so npm packages come
 from Nexus over plain HTTP on the LAN. Nexus proxies npmjs, and `pnpm-lock.yaml` holds only integrity hashes (no
-registry URLs), so the packages and the image are the same. Empty or unset (local builds), the install runs exactly
-as upstream's.
+registry URLs), so the packages and the image are the same. The `backend-builder` stage takes it too: its
+`go mod download` runs with `GOPROXY=<mirror>/go-proxy/,direct` (Nexus proxies `proxy.golang.org`; `go.sum` is
+still checked against `sum.golang.org`). Empty or unset (local builds), both run exactly as upstream's.
 
-Not mirrored (no Nexus proxy for them, see `agent-rule-exceptions.md`): Go modules (public `proxy.golang.org`),
-the runtime stage's `apk add` (Alpine's servers) and the `ghcr.io` base image. Docker Hub base images
-(`golang`, `alpine`) come through the runner's Docker Hub mirror anyway.
+Not mirrored (see `agent-rule-exceptions.md`): the runtime stage's `apk add` (Alpine's servers). Docker Hub base
+images (`golang`, `alpine`) come through the runner's Docker Hub mirror, and the `ghcr.io` base image through
+(ATHY).
+
+### (ATHY) ghcr.io base image through Nexus
+
+The `frontend-builder` stage's base image is `${GHCR_REGISTRY}/voidzero-dev/vite-plus:1.4.0`; the build argument
+`GHCR_REGISTRY` defaults to `ghcr.io`. Docker's registry mirror only covers Docker Hub, so ghcr.io images need their
+registry in the image name. The CI runner sets `IMAGE_MIRROR=192.168.0.101:11782` (the Nexus docker group, which
+holds the `ghcr-proxy` repository), and `build.sh` passes it as `--build-arg GHCR_REGISTRY=$IMAGE_MIRROR`; the
+runner's Docker engine already allows that plain-HTTP registry. Unset (local builds), the image comes from ghcr.io
+as upstream's does. It is the same image either way: Nexus only caches it.
 
 ### (GIGN) .dockerignore entries
 
