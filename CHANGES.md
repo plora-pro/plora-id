@@ -237,6 +237,13 @@ Changed source: `frontend/src/routes/interaction/+page.ts`, `+page.svelte`,
 In the git history, the parts of `frontend/src/routes/login/+page.svelte` that belong to this change are in the
 commit of change 1: that file's edits for changes 1 and 9 could not be told apart.
 
+### 10. No upstream GitHub workflows (2026-12-01)
+
+Upstream's `.github/workflows/*` (CI, releases, Crowdin, AAGUID updates, ...) and `.github/dependabot.yml` are
+deleted: on this fork they would run against upstream's registries and services. The fork's own workflows
+(`plora-id-build`, `plora-id-deploy`, `version-check`, `auto-merge`) replace them. The rest of `.github/` (issue
+templates, `CODEOWNERS`, `pull_request_template.md`, `svelte-check-matcher.json`, `assets/`) is kept as upstream has it.
+
 ## Upgrading Pocket ID
 
 1. Fetch the new upstream release: `git fetch upstream --tags`.
