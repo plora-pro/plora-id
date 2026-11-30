@@ -27,12 +27,11 @@ version → note the newest Dokploy deployment → redeploy → wait for it to f
 
 ## The Dokploy service
 
-The compose file is in Dokploy, not in this repository. It has two containers:
+The compose file is in Dokploy, not in this repository. It has one container:
 
 | Container | Compose service | What |
 | --------- | --------------- | ---- |
 | `plora-id-qpf1ar-plora-id-1` | `plora-id` | the app: image `127.0.0.1:11783/plora-id:latest` (Nexus `docker-hosted`) with `pull_policy: always`, published on LAN port **11784** |
-| `plora-id-qpf1ar-mail-1` | `mail` | Mailpit, which receives the app's emails; its web page is on LAN port **11785** |
 
 - **Public address:** **https://id.plora.pro**, through the Cloudflare tunnel **DC101** (its `cloudflared` runs on
   the Dokploy server); the route is set by DockRoute labels on the app container.
@@ -41,6 +40,10 @@ The compose file is in Dokploy, not in this repository. It has two containers:
   `dokploy-network` at `postgres-general-yutyor:5432`: database `plora_id`, login `user_plora_id`. The server is
   shared, with one database and login per app. The database started empty: no data was copied from the earlier
   local instance.
+- **Email:** through **ZeptoMail** SMTP (2026-12-01): `SMTP_HOST=smtp.zeptomail.in`, `SMTP_PORT=587`,
+  `SMTP_TLS=starttls`, `SMTP_USER=emailapikey`, `SMTP_PASSWORD` = the ZeptoMail Mail Agent's SMTP password (Send
+  Mail token), `SMTP_FROM=id@plora.pro` (`plora.pro` is verified in ZeptoMail: its DKIM and bounce records are in
+  Cloudflare DNS). Until then the service had a Mailpit container that only caught the emails.
 - The app's settings (`APP_URL`, secrets, database, SMTP) are in the service's Dokploy Environment tab.
 
 ## (ONBX) Version step
@@ -88,7 +91,8 @@ fail with Dokploy's `errorMessage`; 10 minutes without a finished new one → fa
 One probe reads the service's containers as Dokploy sees them
 (`GET <dokploy_url>/api/docker.getContainersByAppNameMatch?appName=<app name>&appType=docker-compose`) and picks the
 **app container by name**: the first whose name matches `APP_CONTAINER` (`-plora-id-[0-9]+$`, compose service
-`plora-id`). Not the first container in the list, as the template does: the list also holds the `mail` container.
+`plora-id`). Not the first container in the list, as the template does, so the check stays right if the service
+gets more containers (it had a `mail` container until 2026-12-01).
 No match counts as `missing`. The app container must be `running` with `(healthy)` in its status (the image's
 `HEALTHCHECK`, `pocket-id healthcheck`, see [build.md](build.md)), and `APP_URL`, Pocket ID's health endpoint
 `GET /healthz`, must answer **200 or 204** (it answers 204 No Content when healthy; the template's 200-or-redirect

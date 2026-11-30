@@ -56,9 +56,9 @@ Notes:
 Every merge to `main` is built and released by `plora-id-build` (image `<registry>/plora-id:<VERSION>`, git tag
 `v<VERSION>`). Deploying is by hand only, with `plora-id-deploy`, to the Dokploy compose service **Plora ID**: see
 [documents/code-docs/plora-id-deploy.md](documents/code-docs/plora-id-deploy.md). The service runs on the Dokploy
-server: the app on LAN port 11784 (public at https://id.plora.pro through the DC101 Cloudflare tunnel), Mailpit on
-11785, and the database `plora_id` on the shared Dokploy PostgreSQL **Postgres General**. Its settings are in
-Dokploy; the table below describes local runs.
+server: the app on LAN port 11784 (public at https://id.plora.pro through the DC101 Cloudflare tunnel), the database
+`plora_id` on the shared Dokploy PostgreSQL **Postgres General**, and email through **ZeptoMail** SMTP. Its settings
+are in Dokploy; the table below describes local runs.
 
 ## Configuration
 
@@ -77,7 +77,7 @@ because it holds the secrets. `local-container.env.example` lists the same keys 
 | `ALLOW_USER_SIGNUPS=disabled` | upstream's own sign-up form stays off. Anyone can still create an account by entering their email, the code, and their name (CHANGES.md, change 6). Apps decide access through groups. |
 | `EMAIL_ONE_TIME_ACCESS_AS_UNAUTHENTICATED_ENABLED=true` | users can request sign-in codes by email (the email-first login). |
 | `EMAIL_ONE_TIME_ACCESS_AS_ADMIN_ENABLED=false` | admins and backends can't email login codes. The code blocks it anyway (CHANGES.md, change 5). |
-| `SMTP_*` | for now Mailpit (`localhost:5220`, or `gps-mailpit` in container mode). Every email shows up at http://192.168.0.100:5219 and nothing is delivered. A real SMTP server is needed before real users. |
+| `SMTP_*` | local runs: Mailpit (`localhost:5220`, or `gps-mailpit` in container mode). Every email shows up at http://192.168.0.100:5219 and nothing is delivered. The deployed service sends through ZeptoMail instead ([plora-id-deploy.md](documents/code-docs/plora-id-deploy.md)). |
 
 ## For apps
 
