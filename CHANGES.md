@@ -249,6 +249,13 @@ templates, `CODEOWNERS`, `pull_request_template.md`, `svelte-check-matcher.json`
 `AGENTS.md`: a short section at the top tells agents to read `CLAUDE.md`, the shared rules it imports and
 `agent-rule-exceptions.md` first. Upstream's text below it is unchanged.
 
+### 12. Package mirror in the Docker build (2026-12-01)
+
+| File | Change |
+| ---- | ------ |
+| `docker/Dockerfile` | New optional build argument `PACKAGE_MIRROR`. When it is set, the frontend stage's pnpm install downloads npm packages from `${PACKAGE_MIRROR}/npm-group/` (Nexus). Unset, nothing changes. See `documents/code-docs/build.md`, section (SEVK). |
+| `.dockerignore` | Also leaves out `/build`, `/build-scripts` (its `local-container.env` holds secrets) and `/documents`. See `documents/code-docs/build.md`, section (GIGN). |
+
 ## Upgrading Pocket ID
 
 1. Fetch the new upstream release: `git fetch upstream --tags`.

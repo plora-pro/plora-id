@@ -80,6 +80,12 @@ Not mirrored (no Nexus proxy for them, see `agent-rule-exceptions.md`): Go modul
 the runtime stage's `apk add` (Alpine's servers) and the `ghcr.io` base image. Docker Hub base images
 (`golang`, `alpine`) come through the runner's Docker Hub mirror anyway.
 
+### (GIGN) .dockerignore entries
+
+Added at the end of upstream's `.dockerignore`: `/build` (the binary `build.sh` writes before building the image),
+`/build-scripts` (its git-ignored `local-container.env` holds secrets) and `/documents`. The Dockerfile copies none
+of them; this only keeps them out of the build context.
+
 ## (RQKC) build-scripts/local-run.sh
 
 Runs plora-id locally. Agents always use it to run the project. Port **5222** in both modes (the
