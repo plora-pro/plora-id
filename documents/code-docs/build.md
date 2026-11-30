@@ -1,0 +1,130 @@
+# Build and version
+
+How plora-id is versioned, built and run locally, following `agent-rules/build-deploy.md` with the exceptions in
+`agent-rule-exceptions.md` (mainly: `build.sh jar` builds Pocket ID's Go binary, and the Dockerfile is upstream's
+`docker/Dockerfile`).
+
+The release version is in `VERSION` at the repository root (`yyyy.mm.dd.N`). Upstream's `.version` (`2.19.3`, the
+Pocket ID version compiled into the binary) and the `package.json` versions stay as upstream has them.
+
+## (JDLH) build-scripts/bump-version.sh
+
+Writes the next release version to `VERSION`. It does not commit. Copied from webzfs.
+
+1. `git fetch origin main --tags`; fails if that fails.
+2. Takes the higher `N` of main's `VERSION` (`git show origin/main:VERSION`) and the newest `v*` tag matching
+   `yyyy.mm.dd.N`; neither exists → `N` is 0. Upstream's own tags (`v2.19.3`, ...) don't match the format and are
+   ignored. A malformed `VERSION` on main fails the script.
+3. Writes today's UTC date and `N + 1`, and prints main's version, the newest tag, and the old and new `VERSION`.
+
+Running it twice on the same day gives the same version: it counts from main, not from the local `VERSION`.
+
+## (KGHK) build-scripts/build.sh
+
+The one place that knows how plora-id is built. Reads `VERSION` and fails if it is missing or not `yyyy.mm.dd.N`.
+Needs only Docker: Node, pnpm and Go run inside the image build. Never pushes, tags, changes `VERSION` or runs
+anything it builds.
+
+| Command | Does |
+| ------- | ---- |
+| `build-scripts/build.sh jar` | the server binary only, into `build/plora-id` |
+| `build-scripts/build.sh` | the server binary as above, then the Docker image `plora-id:<version>` |
+
+Any other argument fails. So does a missing `docker`.
+
+**The binary:** deletes and recreates `build/`, then builds the Dockerfile's `backend-builder` stage (which
+builds the frontend first and embeds it) with `--provenance=false --build-arg PACKAGE_MIRROR`, writing the stage's
+image ID to `build/.builder-id` (`--iidfile`) instead of tagging it. It copies `/build/pocket-id` out of a
+container created from that image into `build/plora-id`, then removes the container and the untagged stage image
+on exit (the layer cache stays). Fails if the binary isn't there afterwards.
+
+**The image:** `docker build --pull --provenance=false --build-arg PACKAGE_MIRROR -f docker/Dockerfile .` with the
+labels `org.opencontainers.image.version` (the version), `org.opencontainers.image.revision` (the commit, `unknown`
+outside git) and `org.opencontainers.image.source` (`https://github.com/plora-pro/plora-id`), tagged
+`plora-id:<version>`. Its stages reuse the binary build's cached layers. `PACKAGE_MIRROR` is passed without a value,
+so Docker takes it from the environment: set on the CI runner, unset locally (see [SEVK](#sevk-package-mirror)).
+The image's `HEALTHCHECK` is upstream's: `/app/pocket-id healthcheck` every 90 seconds, which calls `GET /healthz`
+(answers 204).
+
+## Dockerfile
+
+Upstream's `docker/Dockerfile`, three stages: `frontend-builder` (`ghcr.io/voidzero-dev/vite-plus`, pnpm install
+and SvelteKit build), `backend-builder` (`golang:*-alpine`, `go build` with the frontend embedded) and the runtime
+image (`alpine`, port 1411 by default; plora-id sets `PORT`). The only Plora change is the package mirror below
+(CHANGES.md, change 12).
+
+### Cache mounts
+
+Upstream's Dockerfile already uses BuildKit cache mounts, so they are kept unchanged:
+
+| Step | Mount |
+| ---- | ----- |
+| pnpm install (`vp -C frontend install --frozen-lockfile --prefer-offline`) | the pnpm store, `/home/vp/.local/share/pnpm/store` (id `pocket-id-pnpm`, `sharing=locked`, owned by the `vp` user) |
+| frontend build | Vite's cache (`frontend/node_modules/.vite`) and `frontend/.svelte-kit` |
+| `go mod download` and `go build` | the Go module cache `/go/pkg/mod` and the build cache `/root/.cache/go-build` |
+
+The mounts are not part of any layer, so the image is unchanged; when a lock file changes, only new packages are
+downloaded. They live in the runner's build cache and are trimmed with it by the workflows' clean up steps.
+
+### (SEVK) Package mirror
+
+The Dockerfile declares `ARG PACKAGE_MIRROR=` (empty) and the `frontend-builder` stage takes it. The CI runner sets
+it to the base URL of the Nexus repositories (`http://192.168.0.101:11781/repository`) and `build.sh` passes it with
+`--build-arg PACKAGE_MIRROR`. When it is set, the pnpm install runs with
+`npm_config_registry=<mirror>/npm-group/` (pnpm reads the registry from that variable), so npm packages come
+from Nexus over plain HTTP on the LAN. Nexus proxies npmjs, and `pnpm-lock.yaml` holds only integrity hashes (no
+registry URLs), so the packages and the image are the same. Empty or unset (local builds), the install runs exactly
+as upstream's.
+
+Not mirrored (no Nexus proxy for them, see `agent-rule-exceptions.md`): Go modules (public `proxy.golang.org`),
+the runtime stage's `apk add` (Alpine's servers) and the `ghcr.io` base image. Docker Hub base images
+(`golang`, `alpine`) come through the runner's Docker Hub mirror anyway.
+
+## (RQKC) build-scripts/local-run.sh
+
+Runs plora-id locally. Agents always use it to run the project. Port **5222** in both modes (the
+`PORT` in `local-container.env`), so only one runs at a time; it fails if the port is taken.
+
+| Command | Runs |
+| ------- | ---- |
+| `build-scripts/local-run.sh` | `build/plora-id` in the background |
+| `build-scripts/local-run.sh container` | a Docker container from a freshly built image |
+
+**Without an argument:**
+
+1. Fails if `local-container.env` is missing. If `build/plora-id` is missing, runs `build.sh jar` first.
+2. If `local-run.pid` names a running process whose executable is `build/plora-id`, stops it (`kill`, then
+   `kill -9` after 30 seconds); fails if it can't. A PID that now belongs to another program is left alone.
+3. Starts the binary in `build/` (so Pocket ID's `data/` stays in the git-ignored folder), with the variables from
+   `local-container.env` read line by line (`KEY=value`, as `docker --env-file` reads them), detached from the
+   terminal (`setsid nohup`).
+4. Writes its PID to `local-run.pid` and its output to `local-run.log` (overwritten on each run).
+
+**With `container`:**
+
+1. Reads and validates `VERSION`, runs `build.sh` (binary and image `plora-id:<version>`).
+2. Stops an existing container named `plora-id` gracefully (`docker stop -t 30`: Pocket ID allows one instance per
+   database, and a killed one leaves its registration behind for about two minutes), then removes it. Also stops
+   a running binary.
+3. Runs a new one: name `plora-id`, `--restart unless-stopped`, `-p 5222:5222`, network `gps-tracker_default`
+   (the support services: Postgres, Mailpit), `--env-file local-container.env`, with `DB_CONNECTION_STRING`'s host
+   `localhost` replaced by `postgres` and `SMTP_HOST=gps-mailpit`.
+
+**Start check:** waits up to 120 seconds for Pocket ID's `Server listening` line, in `local-run.log` or in
+`docker logs`.
+
+- The process exits first, or the container stops or restarts → prints the app's errors (lines with `ERR`, `WRN`,
+  `panic` or `error=`, else the last 40 lines) and fails; a failed process also removes the pid file.
+- No line within 120 seconds → prints the output and fails, leaving the process or container running.
+- A failed build, or an old process or container that can't be removed → fails with what went wrong.
+
+## (FCZR) build-scripts/local-container.env.example
+
+The app's environment for local runs, in both modes. Committed without secrets; copy it to `local-container.env`
+(git-ignored) and fill in `ENCRYPTION_KEY`, `STATIC_API_KEY` and the database password. What each setting means:
+[PLORA.md](../../PLORA.md), section "Configuration".
+
+## (RPMI) .gitignore entries
+
+Added at the end of upstream's root `.gitignore`: `/build/` (the binary and its `data/`), `local-run.pid`,
+`local-run.log` and `local-container.env` in `build-scripts/`.
