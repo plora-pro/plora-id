@@ -138,7 +138,7 @@ Runs plora-id locally. Agents always use it to run the project. Port **5222** in
 
 The app's environment for local runs, in both modes. Committed without secrets; copy it to `local-container.env`
 (git-ignored) and fill in `ENCRYPTION_KEY`, `STATIC_API_KEY` and the database password. What each setting means:
-[PLORA.md](../../PLORA.md), section "Configuration".
+[README.md](../../README.md), section "Configuration".
 
 ## (RPMI) .gitignore entries
 
