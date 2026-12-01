@@ -10,4 +10,4 @@ This project follows the gps-tracker project guidelines in the `project-guidelin
 
 Where plora-id differs from them (these override the project guidelines):
 
-@agent-rule-exceptions.md
+@service-application-exceptions.md

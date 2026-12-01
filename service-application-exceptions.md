@@ -1,4 +1,4 @@
-# plora-id agent rule exceptions
+# plora-id: exceptions to the project guidelines
 
 Where plora-id differs from the gps-tracker project guidelines in `../../project-guidelines/` (see `project-guidelines-root.md` section 4). Each
 entry overrides the named rule, for plora-id only. plora-id is a fork of Pocket ID, so most entries keep
