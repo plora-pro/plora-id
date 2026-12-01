@@ -5,8 +5,11 @@
 This repository is **plora-id**, the Plora fork of Pocket ID (see `README.md` and `CHANGES.md`). Before doing any
 work in it, read `../../project-guidelines/project-guidelines-root.md` (the `project-guidelines` folder at the gps-tracker
 root) and follow it. Its section "Rule files" lists the other guideline files (lines
-starting with `@` name a file to read; each path is relative to the file that imports it): read each of those as well. Then read `documents/service-application-exceptions.md`: it lists where plora-id
-differs from those rules, and its entries override them. `CLAUDE.md` imports the same files. Where upstream's notes
+starting with `@` name a file to read; each path is relative to the file that imports it): read each of those as well. Then read `documents/service-application-specific-rules/service-application-specific-rules-root.md`
+(plora-id's own rules; it imports `service-application-exceptions.md`, which lists where plora-id differs from the
+project guidelines, and its entries override them) and
+`documents/service-application-specific-details/service-application-specific-details-root.md` (notes on plora-id),
+and the files they import. `CLAUDE.md` imports the same files. Where upstream's notes
 below conflict with them (for example on building, versioning or pull requests), the Plora rules win.
 
 The rest of this file is upstream Pocket ID's, unchanged (Plora change 11, see CHANGES.md).

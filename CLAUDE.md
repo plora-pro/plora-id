@@ -8,6 +8,10 @@ This service follows the gps-tracker project guidelines in the `project-guidelin
 
 @../../project-guidelines/project-guidelines-root.md
 
-Where plora-id differs from them (these override the project guidelines):
+Rules that apply only to plora-id, with its exceptions to the project guidelines (the exceptions override them):
 
-@documents/service-application-exceptions.md
+@documents/service-application-specific-rules/service-application-specific-rules-root.md
+
+Notes on plora-id itself:
+
+@documents/service-application-specific-details/service-application-specific-details-root.md
