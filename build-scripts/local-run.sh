@@ -22,7 +22,7 @@ timeout=120
 fail() { echo "local-run.sh: $*" >&2; exit 1; }
 
 print_errors() {
-    echo "---- project errors ($1) ----" >&2
+    echo "---- service errors ($1) ----" >&2
     if grep -qE ' (ERR|WRN) |panic|error=' <<<"$2"; then
         grep -E ' (ERR|WRN) |panic|error=' <<<"$2" | tail -40 >&2
     else

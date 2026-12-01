@@ -5,9 +5,9 @@ This repository is a fork of [Pocket ID](https://github.com/pocket-id/pocket-id)
 upstream. Paths below are relative to the repository root.
 
 Changes 1 to 9 change Pocket ID itself; each is one commit on top of `v2.19.3`, named "Plora change N" in its
-message. Changes 10 to 13 only set up the fork (its workflows, agent instructions, Docker build and readme). The project's
+message. Changes 10 to 13 only set up the fork (its workflows, agent instructions, Docker build and readme). The service's
 own files (`README.md`, `CLAUDE.md`, `service-application-exceptions.md`, `VERSION`, `build-scripts/`, `documents/`,
-`.github/workflows/`) are not listed here: they are new, not changes to upstream files.
+`.github/workflows/`, `.github/actionlint.yaml`) are not listed here: they are new, not changes to upstream files.
 
 Every changed spot in the code of changes 1 to 9 carries a comment starting `Plora change`, pointing here and
 naming the change below (the markers of changes 8 and 9 were added on 2026-12-01). Files that can't hold comments
@@ -258,10 +258,11 @@ templates, `CODEOWNERS`, `pull_request_template.md`, `svelte-check-matcher.json`
 | `docker/Dockerfile` | New optional build argument `PACKAGE_MIRROR`. When it is set, the frontend stage's pnpm install downloads npm packages from `${PACKAGE_MIRROR}/npm-group/` and the backend stage's `go mod download` uses `GOPROXY=${PACKAGE_MIRROR}/go-proxy/,direct` (both Nexus). Unset, nothing changes. See `documents/code-docs/build.md`, section (SEVK). |
 | `docker/Dockerfile` | New build argument `GHCR_REGISTRY` (default `ghcr.io`): the registry the frontend stage's `vite-plus` base image is pulled from. CI passes the Nexus docker group (`IMAGE_MIRROR`). See `documents/code-docs/build.md`, section (ATHY). |
 | `.dockerignore` | Also leaves out `/build`, `/build-scripts` (its `local-container.env` holds secrets) and `/documents`. See `documents/code-docs/build.md`, section (GIGN). |
+| `.gitignore` | Upstream's file, with the block `(RPMI)` appended: `/build/`, local-run.sh's pid and log, and `build-scripts/local-container.env` (holds the secrets). See `documents/code-docs/build.md`, section (RPMI). |
 
 ### 13. Upstream's README.md renamed UPSTREAM-README.md (2026-12-01)
 
-`README.md` is the project's own readme (what Plora ID is and how it is run). Upstream's readme is kept, unchanged,
+`README.md` is the service's own readme (what Plora ID is and how it is run). Upstream's readme is kept, unchanged,
 as `UPSTREAM-README.md`; its image links (`.github/assets/...`) still work, as it stays at the root. When an upstream
 merge changes `README.md`, git usually follows the rename; otherwise move upstream's edits into `UPSTREAM-README.md`
 and keep ours.

@@ -11,7 +11,7 @@ The changes are listed in **[CHANGES.md](CHANGES.md)**. Everything else is upstr
 ## Layout
 
 This repository is a fork of Pocket ID: upstream's files at the root as upstream has them, with the changes in
-CHANGES.md (upstream's readme is `UPSTREAM-README.md`, change 13), plus the project's own files:
+CHANGES.md (upstream's readme is `UPSTREAM-README.md`, change 13), plus the service's own files:
 
 ```
 plora-id/
@@ -31,7 +31,7 @@ Remotes: `origin` is the fork (`plora-pro/plora-id`), releases are built from it
 
 ## Build and run
 
-The project follows the shared build guidelines (`build-deploy.md`, in `project-guidelines/project-generic-rules/` at the gps-tracker root),
+The service follows the shared build guidelines (`build-deploy.md`, in `project-guidelines/project-generic-rules/` at the gps-tracker root),
 with the exceptions in [service-application-exceptions.md](service-application-exceptions.md). Details:
 [documents/code-docs/build.md](documents/code-docs/build.md).
 
@@ -107,8 +107,8 @@ because it holds the secrets. `local-container.env.example` lists the same keys 
   container cleanly first. If one is killed instead (`docker rm -f`), the next start fails with "there's already
   one instance of Pocket ID running" until the old registration expires, about two minutes. The container keeps
   restarting and comes up by itself.
-- **No admin account yet.** Create one when needed with `pocket-id one-time-access-token <username>`, or
-  through the API.
+- **Admin account:** the first one was created on 2026-12-01 on the deployed service. Create another when needed
+  with `pocket-id one-time-access-token <username>`, or through the API.
 
 ## Required consent permissions
 

@@ -4,18 +4,15 @@ Where plora-id differs from the gps-tracker project guidelines in `../../project
 entry overrides the named rule, for plora-id only. plora-id is a fork of Pocket ID, so most entries keep
 upstream's way of doing things where changing it would make every upstream merge harder.
 
-## build-deploy.md: build.sh `jar` builds a Go binary
+## build-deploy.md: build.sh `jar` builds inside Docker
 
-- **Overrides:** [build-deploy.md, build.sh](../../project-guidelines/project-generic-rules/build-deploy.md#buildsh) and
-  [local-run.sh](../../project-guidelines/project-generic-rules/build-deploy.md#local-runsh): "the backend binary (Spring Boot jar)".
-- **Instead:** the backend is Pocket ID's single Go binary, with the SvelteKit frontend embedded in it.
-  `build-scripts/build.sh jar` builds it into `build/plora-id` (git-ignored), inside Docker from the Dockerfile's
-  `backend-builder` stage; wherever the rules say "the jar", they mean that binary. The argument keeps the name
-  `jar`, as the rules allow for projects without a jar. `local-run.sh` waits for Pocket ID's log line
-  `Server listening` as its start check.
-- **Why:** Pocket ID is a Go project; building inside Docker means the host needs neither Go nor pnpm.
+- **Overrides:** [build-deploy.md, build.sh](../../project-guidelines/project-generic-rules/build-deploy.md#buildsh)
+  (`build.sh jar` builds the frontend apps and the backend binary with their own tools, no Docker image).
+- **Instead:** `build-scripts/build.sh jar` builds the SvelteKit frontend and Pocket ID's Go binary (the frontend
+  embedded in it) inside Docker, from the Dockerfile's `backend-builder` stage, and copies the binary to
+  `build/plora-id` (git-ignored). `local-run.sh`'s start check waits for Pocket ID's log line `Server listening`.
+- **Why:** the host needs neither Go nor pnpm, and the binary is built exactly as in the image.
 - **Date:** 2026-12-01.
-
 ## monolith.md and spring-boot.md: upstream layout and stack
 
 - **Overrides:** [monolith.md](../../project-guidelines/project-generic-rules/monolith.md) (service layout, `<service>-backend` and
@@ -25,22 +22,10 @@ upstream's way of doing things where changing it would make every upstream merge
 - **Why:** it is a fork; moving upstream's folders would make every upstream merge a conflict.
 - **Date:** 2026-12-01.
 
-## build-deploy.md: the Dockerfile is upstream's `docker/Dockerfile`
-
-- **Overrides:** [build-deploy.md, build.sh](../../project-guidelines/project-generic-rules/build-deploy.md#buildsh) and the build templates in
-  [github-deployment.md](../../project-guidelines/project-generic-rules/github-deployment.md#the-build-workflow), which assume a `Dockerfile`
-  at the repository root.
-- **Instead:** `build.sh` builds with upstream's `docker/Dockerfile` (build context: the repository root). The
-  only changes to it are the package mirror and the `GHCR_REGISTRY` build argument for the ghcr.io base image
-  (CHANGES.md, change 12). Upstream's `docker/Dockerfile-distroless` and
-  `docker/Dockerfile-prebuilt` are not used.
-- **Why:** keeps upstream's build, so upstream merges keep working.
-- **Date:** 2026-12-01.
-
 ## build-deploy.md: local-run.sh container mode stops the old container gracefully
 
 - **Overrides:** [build-deploy.md, local-run.sh](../../project-guidelines/project-generic-rules/build-deploy.md#local-runsh), container mode
-  step 2 ("If a container of the project already exists, it kills it and removes it").
+  step 2 ("If a container of the service already exists, it kills it and removes it").
 - **Instead:** `local-run.sh container` stops an existing `plora-id` container with `docker stop -t 30` before
   removing it, and also stops a binary started by `local-run.sh` (both use port 5222).
 - **Why:** Pocket ID allows one running instance per database; a killed container leaves its registration behind
@@ -60,17 +45,14 @@ upstream's way of doing things where changing it would make every upstream merge
   upstream merge.
 - **Date:** 2026-12-01.
 
-## build-deploy.md: package mirror covers npm, Go and ghcr.io, not apk
+## build-deploy.md: Alpine packages are not mirrored
 
-- **Overrides:** [build-deploy.md, build.sh](../../project-guidelines/project-generic-rules/build-deploy.md#buildsh) ("downloads npm, PyPI,
-  Maven and apt packages through the team's package mirror").
-- **Instead:** with `PACKAGE_MIRROR` set, npm packages (pnpm install) and Go modules (`go mod download`) go
-  through Nexus, and with `IMAGE_MIRROR` set the frontend stage's ghcr.io base image too (Nexus `ghcr-proxy`). Only
-  the Alpine packages (`apk`) of the runtime stage still come from Alpine's servers. There are no PyPI, Maven or
-  apt downloads in this build.
+- **Overrides:** [build-deploy.md, build.sh](../../project-guidelines/project-generic-rules/build-deploy.md#buildsh) and
+  [github-deployment.md, The build workflow](../../project-guidelines/project-generic-rules/github-deployment.md#the-build-workflow)
+  ("Package mirror": a CI build downloads its packages through the team's package mirror).
+- **Instead:** the runtime stage's Alpine packages (`apk add`) come from Alpine's servers, also in CI builds.
 - **Why:** Nexus has no Alpine (apk) proxy set up. The cache mounts keep repeated downloads low.
-- **Date:** 2026-12-01 (Go and ghcr.io added the same day).
-
+- **Date:** 2026-12-01.
 ## github-deployment.md: deploy app check
 
 - **Overrides:** [github-deployment.md, The deploy workflow](../../project-guidelines/project-generic-rules/github-deployment.md#the-deploy-workflow)
@@ -92,17 +74,8 @@ upstream's way of doing things where changing it would make every upstream merge
   `// Plora change, see CHANGES.md ("Numeric login codes")`); a few markers on new files or larger blocks run over
   several lines to explain the change. It is documented in `CHANGES.md`, not in `documents/code-docs/`. Files
   that can't hold comments (`frontend/messages/en.json`) and regenerated files (the email templates under
-  `backend/resources/`) have no markers; CHANGES.md lists them. The project's own files (build scripts,
+  `backend/resources/`) have no markers; CHANGES.md lists them. The service's own files (build scripts,
   workflows, the Dockerfile's `PACKAGE_MIRROR` and `GHCR_REGISTRY` lines) follow documentation.md: one-line
   tagged comments, documented in `documents/code-docs/`.
 - **Why:** CHANGES.md is the list to replay on every upstream upgrade; one place for all of it keeps that safe.
-- **Date:** 2026-12-01.
-
-## project-guidelines-root.md: upstream's AGENTS.md
-
-- **Overrides:** [project-guidelines-root.md, section 4](../../project-guidelines/project-guidelines-root.md#4-service-and-application-exceptions)
-  (a project's `AGENTS.md` is its pointer to the rules).
-- **Instead:** `AGENTS.md` is upstream's, with a short Plora section at the top pointing to the rules and this file
-  (CHANGES.md, change 11).
-- **Why:** upstream's notes on building and testing Pocket ID stay useful.
 - **Date:** 2026-12-01.
