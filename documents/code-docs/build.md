@@ -1,6 +1,6 @@
 # Build and version
 
-How plora-id is versioned, built and run locally, following `agent-rules/build-deploy.md` with the exceptions in
+How plora-id is versioned, built and run locally, following `project-guidelines/project-generic-rules/build-deploy.md` with the exceptions in
 `agent-rule-exceptions.md` (mainly: `build.sh jar` builds Pocket ID's Go binary, and the Dockerfile is upstream's
 `docker/Dockerfile`).
 
