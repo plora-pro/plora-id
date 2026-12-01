@@ -1,6 +1,6 @@
 # (ONWC) .github/workflows/plora-id-build.yml
 
-The build and release pipeline, from the `project-guidelines/project-generic-rules/github-deployment.md` template with `<project>` =
+The build and release pipeline, from the `project-guidelines/project-generic-rules/github-deployment.md` template with `<service>` =
 `plora-id`. The build itself is `build-scripts/build.sh` ([build.md](build.md)).
 
 | Started by | Builds | Publishes |
