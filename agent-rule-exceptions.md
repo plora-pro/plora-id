@@ -18,7 +18,7 @@ upstream's way of doing things where changing it would make every upstream merge
 
 ## monolith.md and spring-boot.md: upstream layout and stack
 
-- **Overrides:** [monolith.md](../../project-guidelines/project-generic-rules/monolith.md) (project layout, `<project>-backend` and
+- **Overrides:** [monolith.md](../../project-guidelines/project-generic-rules/monolith.md) (service layout, `<service>-backend` and
   `<app>-frontend` folders, recommended stacks) and [spring-boot.md](../../project-guidelines/project-generic-rules/spring-boot.md).
 - **Instead:** upstream Pocket ID's layout and stack stay as they are: `backend/` (Go), `frontend/` (SvelteKit),
   `email-templates/`, `tests/`, `docker/` at the repository root.
