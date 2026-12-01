@@ -1,6 +1,6 @@
 # plora-id agent rule exceptions
 
-Where plora-id differs from the gps-tracker project guidelines in `../../project-guidelines/` (see `project-guidelines-root.md` section 5). Each
+Where plora-id differs from the gps-tracker project guidelines in `../../project-guidelines/` (see `project-guidelines-root.md` section 4). Each
 entry overrides the named rule, for plora-id only. plora-id is a fork of Pocket ID, so most entries keep
 upstream's way of doing things where changing it would make every upstream merge harder.
 
@@ -100,7 +100,7 @@ upstream's way of doing things where changing it would make every upstream merge
 
 ## project-guidelines-root.md: upstream's AGENTS.md
 
-- **Overrides:** [project-guidelines-root.md, section 5](../../project-guidelines/project-guidelines-root.md#5-service-and-application-exceptions)
+- **Overrides:** [project-guidelines-root.md, section 4](../../project-guidelines/project-guidelines-root.md#4-service-and-application-exceptions)
   (a project's `AGENTS.md` is its pointer to the rules).
 - **Instead:** `AGENTS.md` is upstream's, with a short Plora section at the top pointing to the rules and this file
   (CHANGES.md, change 11).
