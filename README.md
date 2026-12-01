@@ -15,16 +15,17 @@ CHANGES.md (upstream's readme is `UPSTREAM-README.md`, change 13), plus the serv
 
 ```
 plora-id/
-├── README.md                           this file: what Plora ID is and how it is run
-├── UPSTREAM-README.md                  upstream Pocket ID's readme, unchanged
-├── CHANGES.md                          what differs from upstream Pocket ID, and how to upgrade
-├── CLAUDE.md                           agent instructions (imports the project guidelines)
-├── service-application-exceptions.md   where this service differs from the project guidelines
-├── VERSION                             the release version, yyyy.mm.dd.N
-├── build-scripts/                      build.sh, local-run.sh, bump-version.sh and their files
-├── documents/code-docs/                documentation of the build scripts, Dockerfile changes and workflows
-├── .github/workflows/                  plora-id-build, plora-id-deploy, version-check, auto-merge
-└── build/                              build output, git-ignored: the server binary plora-id, and data/ when run from it
+├── README.md                               this file: what Plora ID is and how it is run
+├── UPSTREAM-README.md                      upstream Pocket ID's readme, unchanged
+├── CHANGES.md                              what differs from upstream Pocket ID, and how to upgrade
+├── CLAUDE.md                               agent instructions (imports the project guidelines)
+├── VERSION                                 the release version, yyyy.mm.dd.N
+├── build-scripts/                          build.sh, local-run.sh, bump-version.sh and their files
+├── documents/                              the service's own documents
+│   ├── service-application-exceptions.md   where this service differs from the project guidelines
+│   └── code-docs/                          documentation of the build scripts, Dockerfile changes and workflows
+├── .github/workflows/                      plora-id-build, plora-id-deploy, version-check, auto-merge
+└── build/                                  build output, git-ignored: the server binary plora-id, and data/ when run from it
 ```
 
 Remotes: `origin` is the fork (`plora-pro/plora-id`), releases are built from it; `upstream` is Pocket ID.
@@ -32,7 +33,7 @@ Remotes: `origin` is the fork (`plora-pro/plora-id`), releases are built from it
 ## Build and run
 
 The service follows the shared build guidelines (`build-deploy.md`, in `project-guidelines/project-generic-rules/` at the gps-tracker root),
-with the exceptions in [service-application-exceptions.md](service-application-exceptions.md). Details:
+with the exceptions in [service-application-exceptions.md](documents/service-application-exceptions.md). Details:
 [documents/code-docs/build.md](documents/code-docs/build.md).
 
 | Command | Does |
