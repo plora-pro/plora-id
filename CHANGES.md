@@ -11,8 +11,9 @@ own files (`README.md`, `CLAUDE.md`, `service-application-exceptions.md`, `VERSI
 
 Every changed spot in the code of changes 1 to 9 carries a comment starting `Plora change`, pointing here and
 naming the change below (the markers of changes 8 and 9 were added on 2026-12-01). Files that can't hold comments
-(`frontend/messages/en.json`) and regenerated files (the email templates under `backend/resources/`) have none;
-their sections list them.
+(`frontend/messages/en.json`), regenerated files (the email templates under `backend/resources/`) and plain renames
+(change 7's class rename `font-gloock` to `font-heading` in the Svelte pages and the header) have none; their
+sections list them.
 
 ## Why
 
