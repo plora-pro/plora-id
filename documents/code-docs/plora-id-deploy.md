@@ -2,7 +2,7 @@
 
 Deploys a release to the **Plora ID** compose service in Dokploy (project **Support Services**, compose ID
 `A8hEAAI0pIOtCMfzSK31D`, app name `plora-id-qpf1ar`). From the `project-guidelines/project-generic-rules/github-deployment.md` deploy template,
-with the app check adapted (see [LFYZ](#lfyz-check-the-app-is-running-step) and `agent-rule-exceptions.md`).
+with the app check adapted (see [LFYZ](#lfyz-check-the-app-is-running-step) and `service-application-exceptions.md`).
 
 | Started by | Deploys |
 | ---------- | ------- |

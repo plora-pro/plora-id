@@ -6,7 +6,7 @@ upstream. Paths below are relative to the repository root.
 
 Changes 1 to 9 change Pocket ID itself; each is one commit on top of `v2.19.3`, named "Plora change N" in its
 message. Changes 10 to 13 only set up the fork (its workflows, agent instructions, Docker build and readme). The project's
-own files (`README.md`, `CLAUDE.md`, `agent-rule-exceptions.md`, `VERSION`, `build-scripts/`, `documents/`,
+own files (`README.md`, `CLAUDE.md`, `service-application-exceptions.md`, `VERSION`, `build-scripts/`, `documents/`,
 `.github/workflows/`) are not listed here: they are new, not changes to upstream files.
 
 Every changed spot in the code of changes 1 to 9 carries a comment starting `Plora change`, pointing here and
@@ -249,7 +249,7 @@ templates, `CODEOWNERS`, `pull_request_template.md`, `svelte-check-matcher.json`
 ### 11. AGENTS.md points to the Plora rules (2026-12-01)
 
 `AGENTS.md`: a short section at the top tells agents to read `CLAUDE.md`, the shared rules it imports and
-`agent-rule-exceptions.md` first. Upstream's text below it is unchanged.
+`service-application-exceptions.md` first. Upstream's text below it is unchanged.
 
 ### 12. Package mirror in the Docker build (2026-12-01)
 

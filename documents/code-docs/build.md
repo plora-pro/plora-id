@@ -1,7 +1,7 @@
 # Build and version
 
 How plora-id is versioned, built and run locally, following `project-guidelines/project-generic-rules/build-deploy.md` with the exceptions in
-`agent-rule-exceptions.md` (mainly: `build.sh jar` builds Pocket ID's Go binary, and the Dockerfile is upstream's
+`service-application-exceptions.md` (mainly: `build.sh jar` builds Pocket ID's Go binary, and the Dockerfile is upstream's
 `docker/Dockerfile`).
 
 The release version is in `VERSION` at the repository root (`yyyy.mm.dd.N`). Upstream's `.version` (`2.19.3`, the
@@ -81,7 +81,7 @@ registry URLs), so the packages and the image are the same. The `backend-builder
 `go mod download` runs with `GOPROXY=<mirror>/go-proxy/,direct` (Nexus proxies `proxy.golang.org`; `go.sum` is
 still checked against `sum.golang.org`). Empty or unset (local builds), both run exactly as upstream's.
 
-Not mirrored (see `agent-rule-exceptions.md`): the runtime stage's `apk add` (Alpine's servers). Docker Hub base
+Not mirrored (see `service-application-exceptions.md`): the runtime stage's `apk add` (Alpine's servers). Docker Hub base
 images (`golang`, `alpine`) come through the runner's Docker Hub mirror, and the `ghcr.io` base image through
 (ATHY).
 
