@@ -9,7 +9,7 @@ binary="$root/build/$project"
 pid_file="$build_dir/local-run.pid"
 log_file="$build_dir/local-run.log"
 env_file="$build_dir/local-container.env"
-port=5222                      # the Cloudflare tunnel sends id.plora.pro to 192.168.0.100:5222
+port=5222                      # the local port, both modes
 network=gps-tracker_default    # the support services' Docker network (Postgres, Mailpit), for container mode
 container_env=(                # container-mode overrides of local-container.env: hosts on that network
     -e "DB_CONNECTION_STRING=$(sed -n 's/^DB_CONNECTION_STRING=//p' "$env_file" 2>/dev/null | sed 's#@localhost:#@postgres:#')"
@@ -35,7 +35,6 @@ stop_binary() {
     [[ -f "$pid_file" ]] || return 0
     local pid
     pid="$(cat "$pid_file")"
-    # only a live process running our binary: the pid may be stale and reused by another process
     if [[ "$pid" =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null && [[ "$(readlink "/proc/$pid/exe" 2>/dev/null)" == "$binary" ]]; then
         echo "==> Stopping the running app (pid $pid)"
         kill "$pid" 2>/dev/null || true
@@ -65,8 +64,6 @@ run_binary() {
     port_free || fail "port $port is in use (the $project container? run: docker rm -f $project)"
 
     echo "==> Starting $binary (log: $log_file)"
-    # Runs in build/, so anything Pocket ID keeps on disk (data/) stays in the git-ignored build folder
-    # The env file is read as docker's --env-file reads it (KEY=value, no quoting), not sourced: values may hold spaces
     (cd "$root/build"
      while IFS= read -r line || [[ -n "$line" ]]; do
          [[ "$line" =~ ^[[:space:]]*(#|$) ]] || export "$line"
@@ -106,8 +103,6 @@ run_container() {
 
     if docker container inspect "$project" >/dev/null 2>&1; then
         echo "==> Removing the existing container $project"
-        # Stop it gracefully first: Pocket ID allows one instance per database, and a killed one (docker rm -f)
-        # leaves its registration behind, so a new one refuses to start until that expires
         docker stop -t 30 "$project" >/dev/null 2>&1 || true
         docker rm -f "$project" >/dev/null || fail "could not remove the container $project"
     fi
@@ -121,12 +116,10 @@ run_container() {
 
     local deadline=$((SECONDS + timeout))
     while ((SECONDS < deadline)); do
-        # not `docker logs | grep -q`: grep quitting early fails the pipe under pipefail
         if grep -qE "$started" <<<"$(docker logs "$project" 2>&1)"; then
             echo "Started: http://localhost:$port (container $project)"
             return 0
         fi
-        # a crashed container shows Running=true while unless-stopped restarts it, so check Restarting too
         if [[ "$(docker inspect -f '{{.State.Running}} {{.State.Restarting}}' "$project" 2>/dev/null)" != "true false" ]]; then
             print_errors "docker logs $project" "$(docker logs "$project" 2>&1)"
             fail "the container exited before the app started"

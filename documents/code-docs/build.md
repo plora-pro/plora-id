@@ -33,16 +33,20 @@ anything it builds.
 Any other argument fails. So does a missing `docker`.
 
 **The binary:** deletes and recreates `build/`, then builds the Dockerfile's `backend-builder` stage (which
-builds the frontend first and embeds it) with `--provenance=false --build-arg PACKAGE_MIRROR`, writing the stage's
+builds the frontend first and embeds it) with `--provenance=false` and the mirror arguments below, writing the stage's
 image ID to `build/.builder-id` (`--iidfile`) instead of tagging it. It copies `/build/pocket-id` out of a
 container created from that image into `build/plora-id`, then removes the container and the untagged stage image
 on exit (the layer cache stays). Fails if the binary isn't there afterwards.
 
-**The image:** `docker build --pull --provenance=false --build-arg PACKAGE_MIRROR -f docker/Dockerfile .` with the
+**The image:** `docker build --pull --provenance=false <mirror arguments> -f docker/Dockerfile .` with the
 labels `org.opencontainers.image.version` (the version), `org.opencontainers.image.revision` (the commit, `unknown`
 outside git) and `org.opencontainers.image.source` (`https://github.com/plora-pro/plora-id`), tagged
-`plora-id:<version>`. Its stages reuse the binary build's cached layers. `PACKAGE_MIRROR` is passed without a value,
-so Docker takes it from the environment: set on the CI runner, unset locally (see [SEVK](#sevk-package-mirror)).
+`plora-id:<version>`. Its stages reuse the binary build's cached layers.
+
+**Mirror arguments,** the same for both builds: `--build-arg PACKAGE_MIRROR` is passed without a value, so Docker
+takes it from the environment (see [SEVK](#sevk-package-mirror)); when `IMAGE_MIRROR` is set, also
+`--build-arg GHCR_REGISTRY=$IMAGE_MIRROR` (see [ATHY](#athy-ghcrio-base-image-through-nexus)). Both variables are
+set on the CI runner and unset locally, where everything comes from the public servers.
 The image's `HEALTHCHECK` is upstream's: `/app/pocket-id healthcheck` every 90 seconds, which calls `GET /healthz`
 (answers 204).
 
@@ -50,8 +54,8 @@ The image's `HEALTHCHECK` is upstream's: `/app/pocket-id healthcheck` every 90 s
 
 Upstream's `docker/Dockerfile`, three stages: `frontend-builder` (`ghcr.io/voidzero-dev/vite-plus`, pnpm install
 and SvelteKit build), `backend-builder` (`golang:*-alpine`, `go build` with the frontend embedded) and the runtime
-image (`alpine`, port 1411 by default; plora-id sets `PORT`). The only Plora change is the package mirror below
-(CHANGES.md, change 12).
+image (`alpine`, port 1411 by default; plora-id sets `PORT`). The only Plora changes are the package mirror and
+the ghcr.io registry below (CHANGES.md, change 12).
 
 ### Cache mounts
 
@@ -110,10 +114,11 @@ Runs plora-id locally. Agents always use it to run the project. Port **5222** in
 
 1. Fails if `local-container.env` is missing. If `build/plora-id` is missing, runs `build.sh jar` first.
 2. If `local-run.pid` names a running process whose executable is `build/plora-id`, stops it (`kill`, then
-   `kill -9` after 30 seconds); fails if it can't. A PID that now belongs to another program is left alone.
+   `kill -9` after 30 seconds); fails if it can't. A PID that now belongs to another program (a stale pid file whose
+   number was reused) is left alone.
 3. Starts the binary in `build/` (so Pocket ID's `data/` stays in the git-ignored folder), with the variables from
-   `local-container.env` read line by line (`KEY=value`, as `docker --env-file` reads them), detached from the
-   terminal (`setsid nohup`).
+   `local-container.env` read line by line (`KEY=value`, as `docker --env-file` reads them: no quoting, and not
+   sourced, so values may hold spaces), detached from the terminal (`setsid nohup`).
 4. Writes its PID to `local-run.pid` and its output to `local-run.log` (overwritten on each run).
 
 **With `container`:**
@@ -127,7 +132,9 @@ Runs plora-id locally. Agents always use it to run the project. Port **5222** in
    `localhost` replaced by `postgres` and `SMTP_HOST=gps-mailpit`.
 
 **Start check:** waits up to 120 seconds for Pocket ID's `Server listening` line, in `local-run.log` or in
-`docker logs`.
+`docker logs`. The container's logs are captured into a variable and searched, not piped into `grep -q`: grep
+quitting at the first match would fail the pipe under `pipefail`. A crashed container still shows `Running=true`
+while `unless-stopped` restarts it, so the check also requires `Restarting=false`.
 
 - The process exits first, or the container stops or restarts → prints the app's errors (lines with `ERR`, `WRN`,
   `panic` or `error=`, else the last 40 lines) and fails; a failed process also removes the pid file.
@@ -138,7 +145,9 @@ Runs plora-id locally. Agents always use it to run the project. Port **5222** in
 
 The app's environment for local runs, in both modes. Committed without secrets; copy it to `local-container.env`
 (git-ignored) and fill in `ENCRYPTION_KEY`, `STATIC_API_KEY` and the database password. What each setting means:
-[README.md](../../README.md), section "Configuration".
+[README.md](../../README.md), section "Configuration". In container mode, local-run.sh overrides the Postgres and
+Mailpit hosts with their Docker names (see (RQKC)). The file has no comments besides its tag line: docker's
+`--env-file`, and local-run.sh, would not take a comment after a value.
 
 ## (RPMI) .gitignore entries
 

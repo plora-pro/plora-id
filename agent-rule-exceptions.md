@@ -31,9 +31,20 @@ upstream's way of doing things where changing it would make every upstream merge
   [github-deployment.md](../../agent-rules/github-deployment.md#the-build-workflow), which assume a `Dockerfile`
   at the repository root.
 - **Instead:** `build.sh` builds with upstream's `docker/Dockerfile` (build context: the repository root). The
-  only change to it is the package mirror (CHANGES.md, change 12). Upstream's `docker/Dockerfile-distroless` and
+  only changes to it are the package mirror and the `GHCR_REGISTRY` build argument for the ghcr.io base image
+  (CHANGES.md, change 12). Upstream's `docker/Dockerfile-distroless` and
   `docker/Dockerfile-prebuilt` are not used.
 - **Why:** keeps upstream's build, so upstream merges keep working.
+- **Date:** 2026-12-01.
+
+## build-deploy.md: local-run.sh container mode stops the old container gracefully
+
+- **Overrides:** [build-deploy.md, local-run.sh](../../agent-rules/build-deploy.md#local-runsh), container mode
+  step 2 ("If a container of the project already exists, it kills it and removes it").
+- **Instead:** `local-run.sh container` stops an existing `plora-id` container with `docker stop -t 30` before
+  removing it, and also stops a binary started by `local-run.sh` (both use port 5222).
+- **Why:** Pocket ID allows one running instance per database; a killed container leaves its registration behind
+  and the new one refuses to start for about two minutes. Binary and container share the port and the database.
 - **Date:** 2026-12-01.
 
 ## build-deploy.md: upstream version numbers stay
@@ -77,9 +88,13 @@ upstream's way of doing things where changing it would make every upstream merge
 - **Overrides:** [documentation.md, One-line comments with a doc tag](../../agent-rules/documentation.md#one-line-comments-with-a-doc-tag)
   and [Documentation lives outside the code](../../agent-rules/documentation.md#documentation-lives-outside-the-code).
 - **Instead:** upstream's own code keeps its comment style. A Plora change inside upstream code is marked with a
-  comment starting `Plora change, see CHANGES.md` (naming the change), and is documented in `CHANGES.md`, not in
-  `documents/code-docs/`. The project's own files (build scripts, workflows, the Dockerfile's package mirror lines)
-  follow documentation.md: one-line tagged comments, documented in `documents/code-docs/`.
+  comment starting `Plora change` that points to `CHANGES.md` and names the change (for example
+  `// Plora change, see CHANGES.md ("Numeric login codes")`); a few markers on new files or larger blocks run over
+  several lines to explain the change. It is documented in `CHANGES.md`, not in `documents/code-docs/`. Files
+  that can't hold comments (`frontend/messages/en.json`) and regenerated files (the email templates under
+  `backend/resources/`) have no markers; CHANGES.md lists them. The project's own files (build scripts,
+  workflows, the Dockerfile's `PACKAGE_MIRROR` and `GHCR_REGISTRY` lines) follow documentation.md: one-line
+  tagged comments, documented in `documents/code-docs/`.
 - **Why:** CHANGES.md is the list to replay on every upstream upgrade; one place for all of it keeps that safe.
 - **Date:** 2026-12-01.
 

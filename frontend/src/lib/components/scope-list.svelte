@@ -22,6 +22,7 @@
 	const infoByKey = $derived(new Map((scopeInfo || []).map((info) => [info.key, info])));
 	const customScopes = $derived((scopes || []).filter((scope) => !standardScopes.includes(scope)));
 
+	// Plora change, see CHANGES.md ("Required consent scopes per client")
 	function selectionProps(scope: string) {
 		const required = requiredScopes.includes(scope);
 		if (!selectedScopes) {

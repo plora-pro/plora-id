@@ -45,6 +45,7 @@ type authorizationService struct {
 // resolveGrant resolves the RFC 8707 resource of a request into the token audience, the scopes that may actually be granted, and the audience-qualified keys used to record and check consent
 // It always resolves against the client's user-delegated grants because every flow that passes through here acts on behalf of a user
 func (s *authorizationService) resolveGrant(ctx context.Context, clientID, resource string, requestedScopes []string) (audience string, grantedScopes []string, consentKeys []string, err error) {
+	// Plora change, see CHANGES.md ("Required consent scopes per client")
 	if err := validateRequiredScopeRequest(clientID, requestedScopes); err != nil {
 		return "", nil, nil, err
 	}
@@ -669,7 +670,7 @@ func (s *authorizationService) completeReauthenticationStep(ctx context.Context,
 	if err := bindInteractionSessionUser(interactionSession, userID); err != nil {
 		return err
 	}
-	// Plora change: accept a fresh full sign-in, but never reuse authentication older than this interaction
+	// Plora change, see CHANGES.md ("Email-first entry from apps"): accept a fresh full sign-in, but never reuse authentication older than this interaction
 	started := interactionSession.CreatedAt.UTC()
 	if started.IsZero() {
 		started = interactionSession.RequestedAt.UTC()
@@ -752,6 +753,7 @@ func narrowApprovedScopes(requestedScopes, approvedScopes []string) ([]string, e
 // narrowInteractionScopes restricts the interaction session to the scopes the user approved on the consent screen
 // The stored scope parameter is rewritten too because the resumed authorize request is rebuilt from it, which keeps deselected scopes out of the granted scopes and the issued tokens
 func narrowInteractionScopes(interactionSession *InteractionSession, approvedScopes []string) error {
+	// Plora change, see CHANGES.md ("Required consent scopes per client")
 	if err := validateRequiredScopeConsent(interactionSession.ClientID, interactionSession.Scopes, approvedScopes); err != nil {
 		return err
 	}

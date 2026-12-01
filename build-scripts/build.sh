@@ -21,11 +21,9 @@ version="$(tr -d '[:space:]' < VERSION)"
 [[ $version =~ $re ]] || fail "VERSION '$version' is not yyyy.mm.dd.N"
 command -v docker >/dev/null || fail "docker is not on PATH"
 
-# The Dockerfile's backend-builder stage builds the frontend, then the binary at /build/pocket-id
 echo "==> Building the server binary $binary (version $version)"
 rm -rf build
 mkdir -p build
-# PACKAGE_MIRROR and IMAGE_MIRROR (both set on the CI runner) select the Nexus mirrors; unset, the public servers.
 mirror_args=(--build-arg PACKAGE_MIRROR)
 [ -n "${IMAGE_MIRROR:-}" ] && mirror_args+=(--build-arg "GHCR_REGISTRY=${IMAGE_MIRROR}")
 docker build --provenance=false "${mirror_args[@]}" --target backend-builder \
@@ -42,7 +40,6 @@ echo "Built $binary"
 
 revision="$(git rev-parse -q --verify HEAD 2>/dev/null || echo unknown)"
 echo "==> Building the Docker image ${project}:${version}"
-# The mirrors as above; see the Dockerfile's (SEVK) and (ATHY).
 docker build --pull --provenance=false "${mirror_args[@]}" \
   --label "org.opencontainers.image.version=${version}" \
   --label "org.opencontainers.image.revision=${revision}" \

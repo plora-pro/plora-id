@@ -14,6 +14,7 @@ const (
 )
 
 type interactionSessionForUser struct {
+	// Plora change, see CHANGES.md ("Required consent scopes per client")
 	RequiredScopes []string           `json:"requiredScopes"`
 	ID             string             `json:"id"`
 	Scopes         []string           `json:"scopes"`
@@ -65,7 +66,7 @@ func newInteractionSessionForUser(interactionSession InteractionSession) (intera
 
 	return interactionSessionForUser{
 		ID:             interactionSession.ID,
-		RequiredScopes: requiredScopesForClient(interactionSession.ClientID),
+		RequiredScopes: requiredScopesForClient(interactionSession.ClientID), // Plora change, see CHANGES.md ("Required consent scopes per client")
 		Scopes:         scopes,
 		Client:         client,
 		CurrentStep:    currentStep,

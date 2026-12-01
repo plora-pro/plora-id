@@ -112,6 +112,7 @@ export type OidcClientLogoPreset = {
 };
 
 export type OidcDeviceCodeInfo = {
+	// Plora change, see CHANGES.md ("Required consent scopes per client")
 	requiredScopes?: string[];
 	scope: string[];
 	scopeInfo: InteractionScopeInfo[];
@@ -144,6 +145,7 @@ export type InteractionClient = Pick<
 >;
 
 export type InteractionSession = {
+	// Plora change, see CHANGES.md ("Required consent scopes per client")
 	requiredScopes?: string[];
 	id: string;
 	scopes: string[];

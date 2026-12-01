@@ -1344,6 +1344,7 @@ func TestAuthorizationServiceSkipConsentHonorsPromptConsent(t *testing.T) {
 	require.True(t, interactionSession.ConsentRequired)
 }
 
+// Plora change, see CHANGES.md ("Email-first entry from apps")
 func TestEmailSignInCanCompleteReauthenticationOnlyWhenFresh(t *testing.T) {
 	now := time.Now().UTC()
 	userID := "user"

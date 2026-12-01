@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// Plora change, see CHANGES.md ("Required consent scopes per client")
 func TestRequiredScopesPerClient(t *testing.T) {
 	previous := common.EnvConfig.OidcRequiredScopes
 	common.EnvConfig.OidcRequiredScopes = "admin:openid groups profile email;other:openid email"

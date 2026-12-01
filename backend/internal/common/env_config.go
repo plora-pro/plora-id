@@ -56,6 +56,7 @@ const (
 )
 
 type EnvConfigSchema struct {
+	// Plora change, see CHANGES.md ("Required consent scopes per client")
 	OidcRequiredScopes        string `env:"OIDC_REQUIRED_SCOPES"`
 	AppEnv                    AppEnv `env:"APP_ENV" options:"toLower"`
 	EncryptionKey             []byte `env:"ENCRYPTION_KEY" options:"file"`
@@ -219,6 +220,7 @@ func parseEnvConfig() error {
 
 // ValidateEnvConfig checks the EnvConfig for required fields and valid values
 func ValidateEnvConfig(config *EnvConfigSchema) error {
+	// Plora change, see CHANGES.md ("Required consent scopes per client")
 	// Reject malformed scope policies instead of silently weakening an app's consent requirement
 	for entry := range strings.SplitSeq(config.OidcRequiredScopes, ";") {
 		if strings.TrimSpace(entry) == "" {

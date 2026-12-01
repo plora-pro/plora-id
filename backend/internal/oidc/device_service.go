@@ -178,6 +178,7 @@ func (s *deviceService) acceptDeviceCode(ctx context.Context, userCode, userID, 
 // narrowDeviceRequestScopes restricts a pending device authorization to the scopes the user approved on the consent screen
 // The device authorization endpoint already granted every allowed scope, so the grants of deselected scopes are dropped as well
 func narrowDeviceRequestScopes(request fosite.DeviceRequester, approvedScopes []string) error {
+	// Plora change, see CHANGES.md ("Required consent scopes per client")
 	if err := validateRequiredScopeConsent(request.GetClient().GetID(), request.GetRequestedScopes(), approvedScopes); err != nil {
 		return err
 	}
@@ -275,6 +276,7 @@ func (s *deviceService) getDeviceCodeInfo(ctx context.Context, userCode, userID 
 	}
 
 	return &dto.DeviceCodeInfoDto{
+		// Plora change, see CHANGES.md ("Required consent scopes per client")
 		RequiredScopes: requiredScopesForClient(client.ID),
 		Client: dto.OidcClientMetaDataDto{
 			ID:                       client.ID,

@@ -80,7 +80,7 @@ reuse (decided 2026-11-30, to stop every build starting from nothing):
    capped at 20 GB (`--max-used-space 20GB`, or `--keep-storage 20GB` on an older Docker CLI);
 6. prints `docker system df`.
 
-The base images (`ghcr.io/voidzero-dev/vite-plus`, `golang:*-alpine`, `alpine`) and the layer cache stay on the
+The base images (`voidzero-dev/vite-plus` through the Nexus ghcr.io proxy, `golang:*-alpine`, `alpine`) and the layer cache stay on the
 runner's own Docker engine, so the next build reuses every unchanged step, the pnpm install and `go mod download`
 included while the lock files are unchanged. Fork pull requests never run
 on this runner, so only this organisation's own branches share the cache.
