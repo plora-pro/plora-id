@@ -18,8 +18,8 @@ plora-id/
 ├── README.md                   this file: what Plora ID is and how it is run
 ├── UPSTREAM-README.md          upstream Pocket ID's readme, unchanged
 ├── CHANGES.md                  what differs from upstream Pocket ID, and how to upgrade
-├── CLAUDE.md                   agent instructions (imports the shared agent-rules)
-├── agent-rule-exceptions.md    where this project differs from the shared agent-rules
+├── CLAUDE.md                   agent instructions (imports the project guidelines)
+├── agent-rule-exceptions.md    where this project differs from the project guidelines
 ├── VERSION                     the release version, yyyy.mm.dd.N
 ├── build-scripts/              build.sh, local-run.sh, bump-version.sh and their files
 ├── documents/code-docs/        documentation of the build scripts, Dockerfile changes and workflows
@@ -31,7 +31,7 @@ Remotes: `origin` is the fork (`plora-pro/plora-id`), releases are built from it
 
 ## Build and run
 
-The project follows the shared build guidelines (`build-deploy.md`, in `agent-rules/` at the gps-tracker root),
+The project follows the shared build guidelines (`build-deploy.md`, in `project-guidelines/project-generic-rules/` at the gps-tracker root),
 with the exceptions in [agent-rule-exceptions.md](agent-rule-exceptions.md). Details:
 [documents/code-docs/build.md](documents/code-docs/build.md).
 

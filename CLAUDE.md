@@ -4,10 +4,10 @@ plora-id is Plora ID, the identity server for Plora apps at https://id.plora.pro
 and how it is run: [README.md](README.md). What differs from upstream Pocket ID, and how to upgrade:
 [CHANGES.md](CHANGES.md). Upstream's own notes for agents are in `AGENTS.md`, and its readme is `UPSTREAM-README.md`.
 
-This project follows the shared agent rules in the `agent-rules` folder at the gps-tracker root:
+This project follows the gps-tracker project guidelines in the `project-guidelines` folder at the gps-tracker root:
 
-@../../agent-rules/agent-rules-root.md
+@../../project-guidelines/project-guidelines-root.md
 
-Where plora-id differs from them (these override the shared rules):
+Where plora-id differs from them (these override the project guidelines):
 
 @agent-rule-exceptions.md

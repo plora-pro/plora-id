@@ -3,9 +3,9 @@
 ## Plora ID: read first
 
 This repository is **plora-id**, the Plora fork of Pocket ID (see `README.md` and `CHANGES.md`). Before doing any
-work in it, read `../../agent-rules/agent-rules-root.md` (the `agent-rules` folder at the gps-tracker root) and
-follow it. Its section "Rule Files" lists more rule files in the same folder (lines starting with `@` name a file to
-read): read each of those as well. Then read `agent-rule-exceptions.md` in this folder: it lists where plora-id
+work in it, read `../../project-guidelines/project-guidelines-root.md` (the `project-guidelines` folder at the gps-tracker
+root) and follow it. Its section "Rule files" lists the other guideline files, relative to that folder (lines
+starting with `@` name a file to read): read each of those as well. Then read `agent-rule-exceptions.md` in this folder: it lists where plora-id
 differs from those rules, and its entries override them. `CLAUDE.md` imports the same files. Where upstream's notes
 below conflict with them (for example on building, versioning or pull requests), the Plora rules win.
 
