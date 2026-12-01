@@ -74,8 +74,19 @@ upstream's way of doing things where changing it would make every upstream merge
   `// Plora change, see CHANGES.md ("Numeric login codes")`); a few markers on new files or larger blocks run over
   several lines to explain the change. It is documented in `CHANGES.md`, not in `documents/code-docs/`. Files
   that can't hold comments (`frontend/messages/en.json`) and regenerated files (the email templates under
-  `backend/resources/`) have no markers; CHANGES.md lists them. The service's own files (build scripts,
+  `backend/resources/`) have no markers, and neither have plain renames (change 7's class rename `font-gloock` to
+  `font-heading` in the Svelte pages and the header); CHANGES.md lists them. The service's own files (build scripts,
   workflows, the Dockerfile's `PACKAGE_MIRROR` and `GHCR_REGISTRY` lines) follow documentation.md: one-line
   tagged comments, documented in `documents/code-docs/`.
 - **Why:** CHANGES.md is the list to replay on every upstream upgrade; one place for all of it keeps that safe.
+- **Date:** 2026-12-01.
+
+## agents-guidelines.md: one commit keeps an AI trailer
+
+- **Overrides:** [agents-guidelines.md, 7. Version Control](../../project-guidelines/project-generic-rules/agents-guidelines.md#7-version-control)
+  ("No AI Mention in Commits").
+- **Instead:** commit `36237b5c` (2026-12-01, pull request #5) keeps its `Co-Authored-By` trailer; history is not
+  rewritten. Every other plora-id commit follows the rule (upstream Pocket ID's own commits are upstream's).
+- **Why:** it is on the protected `main` with release tags after it; rewriting it would need a ruleset bypass and
+  would move those tags. The user chose to keep it.
 - **Date:** 2026-12-01.

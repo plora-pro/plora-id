@@ -15,6 +15,7 @@ export default function CardHeader({ title }: CardHeaderProps) {
 
 const titleStyle = {
 	margin: '0 0 16px 0',
+	// Plora change, see CHANGES.md ("DM Sans font"): DM Sans, weight 700 (upstream: Gloock, weight 400)
 	fontFamily: fonts.heading,
 	fontSize: '26px',
 	lineHeight: '32px',
