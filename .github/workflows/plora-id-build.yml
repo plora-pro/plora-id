@@ -78,9 +78,11 @@ jobs:
             [ -n "${DOCKER_REGISTRY:-}" ] || fail "The runner provides no DOCKER_REGISTRY"
             echo "image=${DOCKER_REGISTRY}/${PROJECT}" >> "$GITHUB_OUTPUT"
           fi
-          echo "version=${version}" >> "$GITHUB_OUTPUT"
-          echo "publish=${PUBLISH}" >> "$GITHUB_OUTPUT"
-          echo "released=${released}" >> "$GITHUB_OUTPUT"
+          {
+            echo "version=${version}"
+            echo "publish=${PUBLISH}"
+            echo "released=${released}"
+          } >> "$GITHUB_OUTPUT"
           echo "Version ${version} (newest tag: ${newest:-none}), publish: ${PUBLISH}, released: ${released}"
 
       - name: Log in to registry

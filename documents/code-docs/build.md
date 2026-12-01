@@ -1,8 +1,8 @@
 # Build and version
 
 How plora-id is versioned, built and run locally, following `project-guidelines/project-generic-rules/build-deploy.md` with the exceptions in
-`service-application-exceptions.md` (mainly: `build.sh jar` builds Pocket ID's Go binary, and the Dockerfile is upstream's
-`docker/Dockerfile`).
+`service-application-exceptions.md` (mainly: `build.sh jar` builds Pocket ID's Go binary inside Docker). The Dockerfile
+is upstream's `docker/Dockerfile`.
 
 The release version is in `VERSION` at the repository root (`yyyy.mm.dd.N`). Upstream's `.version` (`2.19.3`, the
 Pocket ID version compiled into the binary) and the `package.json` versions stay as upstream has them.
@@ -102,7 +102,7 @@ of them; this only keeps them out of the build context.
 
 ## (RQKC) build-scripts/local-run.sh
 
-Runs plora-id locally. Agents always use it to run the project. Port **5222** in both modes (the
+Runs plora-id locally. Agents always use it to run the service. Port **5222** in both modes (the
 `PORT` in `local-container.env`), so only one runs at a time; it fails if the port is taken.
 
 | Command | Runs |
