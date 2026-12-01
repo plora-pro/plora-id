@@ -37,9 +37,10 @@ The compose file is in Dokploy, not in this repository. It has one container:
   the Dokploy server); the route is set by DockRoute labels on the app container.
 - **Database:** not in this compose. The app uses **Postgres General**, a Dokploy-managed PostgreSQL 17.12 in the
   Dokploy project **Database** (app name `postgres-general-yutyor`), reached over the external network
-  `dokploy-network` at `postgres-general-yutyor:5432`: database `plora_id`, login `user_plora_id`. The server is
-  shared, with one database and login per app. The database started empty: no data was copied from the earlier
-  local instance.
+  `dokploy-network` at `postgres-general-yutyor:5432`: database `plora_id` (owned by `user_general`), login
+  `user_general`, the shared Postgres General login (since 2026-12-01; before, its own login `user_plora_id`, now
+  dropped). The server is shared: one database per app, and one login for all of them. The database started empty:
+  no data was copied from the earlier local instance.
 - **Email:** through **ZeptoMail** SMTP (2026-12-01): `SMTP_HOST=smtp.zeptomail.in`, `SMTP_PORT=587`,
   `SMTP_TLS=starttls`, `SMTP_USER=emailapikey`, `SMTP_PASSWORD` = the ZeptoMail Mail Agent's SMTP password (Send
   Mail token), `SMTP_FROM=id@plora.pro` (`plora.pro` is verified in ZeptoMail: its DKIM and bounce records are in
