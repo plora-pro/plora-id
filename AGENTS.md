@@ -2,7 +2,7 @@
 
 ## Plora ID: read first
 
-This repository is **plora-id**, the Plora fork of Pocket ID (see `PLORA.md` and `CHANGES.md`). Before doing any
+This repository is **plora-id**, the Plora fork of Pocket ID (see `README.md` and `CHANGES.md`). Before doing any
 work in it, read `../../agent-rules/agent-rules-root.md` (the `agent-rules` folder at the gps-tracker root) and
 follow it. Its section "Rule Files" lists more rule files in the same folder (lines starting with `@` name a file to
 read): read each of those as well. Then read `agent-rule-exceptions.md` in this folder: it lists where plora-id
