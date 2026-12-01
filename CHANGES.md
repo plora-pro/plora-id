@@ -9,8 +9,10 @@ message. Changes 10 to 13 only set up the fork (its workflows, agent instruction
 own files (`README.md`, `CLAUDE.md`, `agent-rule-exceptions.md`, `VERSION`, `build-scripts/`, `documents/`,
 `.github/workflows/`) are not listed here: they are new, not changes to upstream files.
 
-Every changed spot in the code of changes 1 to 7 carries a comment starting `Plora change, see CHANGES.md`, naming
-the change below. Changes 8 and 9 were made without such comments; their files are listed in their sections.
+Every changed spot in the code of changes 1 to 9 carries a comment starting `Plora change`, pointing here and
+naming the change below (the markers of changes 8 and 9 were added on 2026-12-01). Files that can't hold comments
+(`frontend/messages/en.json`) and regenerated files (the email templates under `backend/resources/`) have none;
+their sections list them.
 
 ## Why
 

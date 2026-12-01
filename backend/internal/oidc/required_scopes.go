@@ -8,6 +8,7 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/common"
 )
 
+// Plora change, see CHANGES.md ("Required consent scopes per client")
 // Configured required scopes apply only to the named client, leaving unrelated apps unchanged
 func configuredRequiredScopes(clientID, policy string) []string {
 	result := []string{}

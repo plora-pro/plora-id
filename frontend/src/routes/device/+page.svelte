@@ -242,6 +242,7 @@
 					</Card.Description>
 				</Card.Header>
 				<Card.Content data-testid="scopes">
+					<!-- Plora change, see CHANGES.md ("Required consent scopes per client"): requiredScopes -->
 					<ScopeList
 						scopes={deviceInfo!.scope || []}
 						scopeInfo={deviceInfo!.scopeInfo || []}

@@ -10,6 +10,7 @@
 		name: string;
 		description: string;
 		selected?: boolean;
+		// Plora change, see CHANGES.md ("Required consent scopes per client")
 		required?: boolean;
 		onSelectedChange?: (selected: boolean) => void;
 	}
@@ -26,6 +27,7 @@
 	<Item.Content class="text-start">
 		<Item.Title class="font-semibold">
             {name}
+            <!-- Plora change, see CHANGES.md ("Required consent scopes per client") -->
             {#if required}
                 <span class="text-muted-foreground ml-2 text-xs font-normal">{m.scope_required()}</span>
             {/if}

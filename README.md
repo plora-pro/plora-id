@@ -68,13 +68,13 @@ because it holds the secrets. `local-container.env.example` lists the same keys 
 
 | Setting | Value |
 | ------- | ----- |
-| `APP_URL` | `https://id.plora.pro`. A Cloudflare tunnel sends it to `192.168.0.100:5222` and serves the HTTPS, so Pocket ID itself runs plain HTTP. Pocket ID needs a domain name: it doesn't start on a bare IP address. |
-| `TRUST_PROXY` | `192.168.0.100`. cloudflared runs on the host network and connects from that address. Trusting its `X-Forwarded-For` gives each visitor their own IP, which the rate limits and audit log need. |
+| `APP_URL` | `https://id.plora.pro`. Pocket ID needs a domain name: it doesn't start on a bare IP address. Since 2026-12-01 the DC101 tunnel sends that address to the deployed service, not to local runs: a local run is reached at `http://192.168.0.100:5222`, and links it builds (emails, OIDC redirects) point to the deployed service. |
+| `TRUST_PROXY` | `192.168.0.100`. The local cloudflared (`gps-cloudflared`) runs on the host network and connects from that address. Trusting its `X-Forwarded-For` gives each visitor their own IP, which the rate limits and audit log need. |
 | `DB_CONNECTION_STRING` | the shared Postgres (`gps-postgres`): database `plora_id`, login `user_plora_id`. It is created by `infra/support-compose/postgres/init-databases.sh`. Pocket ID creates its tables on start. Container mode swaps `localhost` for `postgres`. |
 | `FILE_BACKEND` | `database`. Uploaded images (logos, profile pictures) are stored in Postgres too, so both modes share all data. |
 | `ENCRYPTION_KEY` | encrypts secrets stored in the database. Never change it once data exists. |
-| `STATIC_API_KEY` | the API key our backends send as `X-API-KEY`. |
-| `UI_CONFIG_DISABLED=true` | the admin UI's application settings are read-only. They come from the variables below. |
+| `STATIC_API_KEY` | the API key our backends (sales-foundation) send as `X-API-KEY`. At least 16 characters. |
+| `UI_CONFIG_DISABLED=true` | the admin UI's application settings are read-only. They come from the variables below (`APP_NAME`, `ALLOW_USER_SIGNUPS`, `REQUIRE_USER_EMAIL`, `EMAILS_VERIFIED`, `SMTP_*`, the `EMAIL_*` switches, `OIDC_REQUIRED_SCOPES`). |
 | `ALLOW_USER_SIGNUPS=disabled` | upstream's own sign-up form stays off. Anyone can still create an account by entering their email, the code, and their name (CHANGES.md, change 6). Apps decide access through groups. |
 | `EMAIL_ONE_TIME_ACCESS_AS_UNAUTHENTICATED_ENABLED=true` | users can request sign-in codes by email (the email-first login). |
 | `EMAIL_ONE_TIME_ACCESS_AS_ADMIN_ENABLED=false` | admins and backends can't email login codes. The code blocks it anyway (CHANGES.md, change 5). |

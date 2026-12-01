@@ -142,6 +142,7 @@ type ScopeInfoDto struct {
 }
 
 type DeviceCodeInfoDto struct {
+	// Plora change, see CHANGES.md ("Required consent scopes per client")
 	RequiredScopes           []string              `json:"requiredScopes"`
 	Scope                    []string              `json:"scope"`
 	ScopeInfo                []ScopeInfoDto        `json:"scopeInfo"`

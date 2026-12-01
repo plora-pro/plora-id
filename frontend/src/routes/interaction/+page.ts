@@ -5,7 +5,7 @@ import { getAxiosErrorMessage, getAxiosErrorCode } from '#lib/utils/error-util.t
 import { redirect } from '@sveltejs/kit';
 import type { PageLoad } from './$types';
 
-// Plora change, see CHANGES.md: app sign-in uses the same email-first page as direct sign-in
+// Plora change, see CHANGES.md ("Email-first entry from apps"): app sign-in uses the same email-first page as direct sign-in
 export const load: PageLoad = async ({ url, parent }) => {
     const { user } = await parent();
     const interactionSessionId = url.searchParams.get('interaction');

@@ -1,4 +1,4 @@
-# (AHZN): Custom labels of the self-hosted runner (dokploy-runner-1), so actionlint accepts them.
+# (AHZN): Custom label of the self-hosted runners (dokploy-runner-1..4), so actionlint accepts them.
 self-hosted-runner:
   labels:
     - dokploy

@@ -45,6 +45,7 @@
 	});
 	const primaryName = $derived(fullName || $userStore?.email || '');
 
+    // Plora change, see CHANGES.md ("Email-first entry from apps")
     async function useDifferentAccount() {
         await webauthnService.logout();
         userStore.clearUser();
@@ -57,6 +58,7 @@
 		errorMessage = null;
 		errorCode = undefined;
 		try {
+            // Plora change, see CHANGES.md ("Email-first entry from apps")
             if (!$userStore || currentStep === 'authenticate' || currentStep === 'reauthenticate') {
                 // Reload the interaction loader, which routes authentication through email-first login
                 window.location.reload();
@@ -175,6 +177,7 @@
 					</p>
 				</Card.Header>
 				<Card.Content>
+					<!-- Plora change, see CHANGES.md ("Required consent scopes per client"): requiredScopes -->
 					<ScopeList
 						scopes={interactionSession.scopes || []}
 						scopeInfo={interactionSession.scopeInfo ?? []}

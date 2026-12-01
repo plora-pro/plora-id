@@ -4,7 +4,7 @@
 
 # Tags passed to "go build"
 ARG BUILD_TAGS=""
-# (SEVK): Optional package mirror (Nexus "repository" base URL, set by CI); empty means the public npm registry.
+# (SEVK): Optional package mirror (Nexus "repository" base URL, set by CI); for npm and Go modules; empty means the public servers.
 ARG PACKAGE_MIRROR=
 # (ATHY): Registry the ghcr.io base image is pulled from: ghcr.io, or the Nexus docker group (CI passes IMAGE_MIRROR).
 ARG GHCR_REGISTRY=ghcr.io
