@@ -20,7 +20,7 @@
 data
 /scripts/development
 /backend/GeoLite2-City.mmdb
-# (GIGN): plora-id: keep the build output, the build scripts (local-container.env holds secrets) and the docs out of the build context.
+# (GIGN): plora-id: keep the build output, the build scripts (their env files hold secrets) and the docs out of the build context.
 /build
 /build-scripts
 /documents

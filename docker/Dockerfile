@@ -69,7 +69,8 @@ RUN chmod +x /app/pocket-id && \
 EXPOSE 1411
 ENV APP_ENV=production
 
-HEALTHCHECK --interval=90s --timeout=5s --start-period=10s --retries=3 CMD [ "/app/pocket-id", "healthcheck" ]
+# (HZQB): Health check with the project guidelines' fixed timings (build.md); upstream used 90s/5s/10s/3.
+HEALTHCHECK --interval=30s --timeout=10s --start-period=120s --retries=3 CMD [ "/app/pocket-id", "healthcheck" ]
 
 ENTRYPOINT ["sh", "/app/docker/entrypoint.sh"]
 CMD ["/app/pocket-id"]

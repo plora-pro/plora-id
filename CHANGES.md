@@ -17,7 +17,7 @@ sections list them.
 
 ## Why
 
-Plora apps (first the sales-foundation affiliate portal) sign people in through Plora ID, `https://id.plora.pro`.
+Plora apps sign people in through Plora ID, `https://id.plora.pro`.
 Most users are influencers and dealers who won't have a passkey. So signing in by an emailed code must be the
 normal way, a passkey stays optional, and the user is offered one only after signing in.
 
@@ -124,7 +124,7 @@ With only a million 6-digit codes:
 | `backend/internal/apperror/error.go`, `constructors.go` | New error `login_code_too_many_attempts` (HTTP 429). |
 | `frontend/src/routes/login/alternative/code/+page.svelte` | "I have a longer code" removed. The 6 boxes take digits only, with the number keypad and `autocomplete="one-time-code"`. A long code still works when it comes in the page's link (`/lc/<code>`), and if it fails the 6 boxes show. |
 | `frontend/src/lib/components/ui/input-otp/input-otp.svelte` | `inputmode` moved before the passed-in props, so the code page can ask for the number keypad. Other uses keep `text`. |
-| `build-scripts/local-container.env(.example)` | `EMAIL_ONE_TIME_ACCESS_AS_ADMIN_ENABLED=false`, so the admin UI hides its "Send email" button. |
+| `build-scripts/env/app.env.example` | `EMAIL_ONE_TIME_ACCESS_AS_ADMIN_ENABLED=false`, so the admin UI hides its "Send email" button. |
 
 ### 6. Sign-up by email code
 
@@ -211,7 +211,7 @@ languages fall back to English for these texts.
 
 `OIDC_REQUIRED_SCOPES` defines mandatory scopes for selected clients without changing other apps.
 Format: `client-id:openid groups profile email`; separate additional client entries with semicolons.
-The local Affiliate Admin and Affiliate Portal clients require all four scopes. Requests omitting a required scope and partial
+Requests omitting a required scope and partial
 consent approvals are rejected; the server never silently grants deselected information. Browser and device
 consent metadata expose the policy, and required permissions are checked, labelled Required and disabled.
 Users can cancel the whole sign-in. OpenID remains the implicit baseline requirement for other clients.
@@ -247,19 +247,21 @@ deleted: on this fork they would run against upstream's registries and services.
 (`plora-id-build`, `plora-id-deploy`, `version-check`, `auto-merge`) replace them. The rest of `.github/` (issue
 templates, `CODEOWNERS`, `pull_request_template.md`, `svelte-check-matcher.json`, `assets/`) is kept as upstream has it.
 
-### 11. AGENTS.md points to the Plora rules (2026-12-01)
+### 11. AGENTS.md is plora-id's entry file (2026-12-01, changed 2026-12-04)
 
-`AGENTS.md`: a short section at the top tells agents to read `CLAUDE.md`, the shared rules it imports and
-`documents/service-application-specific-rules/service-application-exceptions.md` first. Upstream's text below it is unchanged.
+`AGENTS.md` holds only the project guidelines' import block and a short note on plora-id. Upstream's text is
+moved, unchanged, to `documents/service-application-specific-details/upstream-pocket-id-agent-notes.md`. When an
+upstream merge changes `AGENTS.md`, keep ours and carry upstream's edits into that file.
 
-### 12. Package mirror in the Docker build (2026-12-01)
+### 12. Package mirror and health check in the Docker build (2026-12-01, health check 2026-12-04)
 
 | File | Change |
 | ---- | ------ |
 | `docker/Dockerfile` | New optional build argument `PACKAGE_MIRROR`. When it is set, the frontend stage's pnpm install downloads npm packages from `${PACKAGE_MIRROR}/npm-group/` and the backend stage's `go mod download` uses `GOPROXY=${PACKAGE_MIRROR}/go-proxy/,direct` (both Nexus). Unset, nothing changes. See `documents/code-docs/build.md`, section (SEVK). |
 | `docker/Dockerfile` | New build argument `GHCR_REGISTRY` (default `ghcr.io`): the registry the frontend stage's `vite-plus` base image is pulled from. CI passes the Nexus docker group (`IMAGE_MIRROR`). See `documents/code-docs/build.md`, section (ATHY). |
-| `.dockerignore` | Also leaves out `/build`, `/build-scripts` (its `local-container.env` holds secrets) and `/documents`. See `documents/code-docs/build.md`, section (GIGN). |
-| `.gitignore` | Upstream's file, with the block `(RPMI)` appended: `/build/`, local-run.sh's pid and log, and `build-scripts/local-container.env` (holds the secrets). See `documents/code-docs/build.md`, section (RPMI). |
+| `docker/Dockerfile` | `HEALTHCHECK` timings `--interval=30s --timeout=10s --start-period=120s --retries=3`, the project guidelines' fixed values, instead of upstream's 90s/5s/10s/3 (2026-12-04). See `documents/code-docs/build.md`, section (HZQB). |
+| `.dockerignore` | Also leaves out `/build`, `/build-scripts` (its env files hold secrets) and `/documents`. See `documents/code-docs/build.md`, section (GIGN). |
+| `.gitignore` | Upstream's file, with the block `(RPMI)` appended: `/build/`, the real env files `build-scripts/env/*.env` (they hold secrets) and `build-scripts/runtime/`. See `documents/code-docs/build.md`, section (RPMI). |
 
 ### 13. Upstream's README.md renamed UPSTREAM-README.md (2026-12-01)
 

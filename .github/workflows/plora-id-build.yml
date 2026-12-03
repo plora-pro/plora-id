@@ -55,11 +55,21 @@ jobs:
           PUBLISH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
         run: |
           re='^[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[1-9][0-9]*$'
-          fail() { echo "::error::$*"; exit 1; }
+          fail() { echo "::error::$*" >&2; exit 1; }
 
-          [ -f VERSION ] || fail "VERSION file is missing"
-          version=$(tr -d '[:space:]' < VERSION)
-          [[ $version =~ $re ]] || fail "VERSION '$version' is not yyyy.mm.dd.N"
+          read_version() {
+            local file="$1" value day
+            [ -f "$file" ] || fail "$file is missing"
+            [ "$(wc -l < "$file")" -eq 1 ] || fail "$file must contain exactly one newline-terminated line"
+            value=$(cat "$file")
+            [[ $value =~ $re ]] || fail "$file must contain yyyy.mm.dd.N without whitespace"
+            cmp -s "$file" <(printf '%s\n' "$value") || fail "$file contains unexpected bytes"
+            day=${value%.*}
+            [ "$(date -u -d "${day//./-}" +%Y.%m.%d 2>/dev/null)" = "$day" ] || fail "$file has an invalid date"
+            printf '%s\n' "$value"
+          }
+
+          version=$(read_version VERSION)
           released=false
           if git rev-parse -q --verify "refs/tags/v${version}" >/dev/null; then
             [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] || fail "tag v${version} already exists: bump VERSION"
@@ -85,13 +95,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           echo "Version ${version} (newest tag: ${newest:-none}), publish: ${PUBLISH}, released: ${released}"
 
-      - name: Log in to registry
-        if: steps.version.outputs.publish == 'true'
-        run: |
-          [ -n "${DOCKER_REGISTRY_PASSWORD:-}" ] || { echo "::error::DOCKER_REGISTRY_PASSWORD is not set on the runner"; exit 1; }
-          printf '%s' "$DOCKER_REGISTRY_PASSWORD" | docker login "$DOCKER_REGISTRY" -u "$DOCKER_REGISTRY_USER" --password-stdin
-
-      # (LRRD): Decides whether to build and push: skips a <version> already in the registry unless skip_if_present is off; any other error fails the run.
+      # (LRRD): Decides whether to build and push: skips a <version> already in the registry unless skip_if_present is off; any other error fails.
       - name: Registry check
         id: registry
         if: steps.version.outputs.publish == 'true'
@@ -124,18 +128,24 @@ jobs:
             exit 1
           fi
 
+      # (RCWE): Builds the image plora-id:<version> with build-scripts/build.sh image.
       - name: Build
         if: steps.version.outputs.publish != 'true' || steps.registry.outputs.build == 'true'
-        run: build-scripts/build.sh
+        run: build-scripts/build.sh image
 
+      # (KMDQ): Pushes <version> through build-scripts/publish.sh, with --force-push only on a manual overwrite.
       - name: Push image
         if: steps.registry.outputs.build == 'true'
         env:
+          SKIP_IF_PRESENT: ${{ inputs.skip_if_present }}
           IMAGE: ${{ steps.version.outputs.image }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          docker tag "${PROJECT}:${VERSION}" "${IMAGE}:${VERSION}"
-          docker push "${IMAGE}:${VERSION}"
+          args=()
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "$SKIP_IF_PRESENT" = "false" ]; then
+            args+=(--force-push)
+          fi
+          build-scripts/publish.sh "${args[@]}"
           echo "### Pushed \`${IMAGE}:${VERSION}\` (deploy it with the deploy workflow)" >> "$GITHUB_STEP_SUMMARY"
 
       # (TCAH): Creates and pushes the annotated v<version> tag, only once the image is in the registry and only if the tag is new.

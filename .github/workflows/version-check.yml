@@ -1,4 +1,4 @@
-# (GAHR): PR check: VERSION must be valid and newer than main's (project-guidelines build-deploy.md).
+# (GAHR): PR check: VERSION must be valid and newer than main's (release-deploy.md, rules a pull request must meet).
 name: version-check
 
 on:
@@ -21,20 +21,30 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # (GDSK): Applies the four PR version rules against the base branch's VERSION.
+      # (GDSK): Applies the four pull request version rules against the base branch's VERSION.
       - name: Check VERSION
         run: |
           re='^[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[1-9][0-9]*$'
-          fail() { echo "::error::$*"; exit 1; }
+          fail() { echo "::error::$*" >&2; exit 1; }
 
-          [ -f VERSION ] || fail "VERSION file is missing"
-          v=$(tr -d '[:space:]' < VERSION)
-          [[ $v =~ $re ]] || fail "VERSION '$v' is not yyyy.mm.dd.N"
+          read_version() {
+            local file="$1" value day
+            [ -f "$file" ] || fail "$file is missing"
+            [ "$(wc -l < "$file")" -eq 1 ] || fail "$file must contain exactly one newline-terminated line"
+            value=$(cat "$file")
+            [[ $value =~ $re ]] || fail "$file must contain yyyy.mm.dd.N without whitespace"
+            cmp -s "$file" <(printf '%s\n' "$value") || fail "$file contains unexpected bytes"
+            day=${value%.*}
+            [ "$(date -u -d "${day//./-}" +%Y.%m.%d 2>/dev/null)" = "$day" ] || fail "$file has an invalid date"
+            printf '%s\n' "$value"
+          }
+
+          v=$(read_version VERSION)
           d=${v%.*}; n=${v##*.}
-          [ "$(date -u -d "${d//./-}" +%Y.%m.%d 2>/dev/null)" = "$d" ] || fail "VERSION '$v': $d is not a real date"
-
-          mv=$(git show "origin/${GITHUB_BASE_REF}:VERSION" 2>/dev/null | tr -d '[:space:]' || true)
-          if [ -n "$mv" ]; then
+          mv=""
+          if git cat-file -e "origin/${GITHUB_BASE_REF}:VERSION" 2>/dev/null; then
+            git show "origin/${GITHUB_BASE_REF}:VERSION" > "$RUNNER_TEMP/main.VERSION"
+            mv=$(read_version "$RUNNER_TEMP/main.VERSION")
             md=${mv%.*}; mn=${mv##*.}
             [[ ! $d < $md ]] || fail "main is $mv, this PR has $v: the date must be $md or later"
           fi

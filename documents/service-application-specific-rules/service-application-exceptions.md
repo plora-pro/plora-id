@@ -1,18 +1,36 @@
 # plora-id: exceptions to the project guidelines
 
-Where plora-id differs from the gps-tracker project guidelines in `../../../../project-guidelines/` (see `project-guidelines-root.md` section 4). Each
+Where plora-id differs from the project guidelines in `../../../../project-guidelines/` (see `project-guidelines-root.md` section 4). Each
 entry overrides the named rule, for plora-id only. plora-id is a fork of Pocket ID, so most entries keep
 upstream's way of doing things where changing it would make every upstream merge harder.
 
-## build.md: build.sh `jar` builds inside Docker
+## project-guidelines-root.md: AGENTS.md holds no upstream text
 
-- **Overrides:** [build.md, build.sh](../../../../project-guidelines/build.md#buildsh)
-  (`build.sh jar` builds the frontend apps and the backend binary with their own tools, no Docker image).
-- **Instead:** `build-scripts/build.sh jar` builds the SvelteKit frontend and Pocket ID's Go binary (the frontend
-  embedded in it) inside Docker, from the Dockerfile's `backend-builder` stage, and copies the binary to
-  `build/plora-id` (git-ignored). `local-run.sh`'s start check waits for Pocket ID's log line `Server listening`.
-- **Why:** the host needs neither Go nor pnpm, and the binary is built exactly as in the image.
-- **Date:** 2026-12-01.
+- **Overrides:** [project-guidelines-root.md, section 4](../../../../project-guidelines/project-guidelines-root.md#4-service-and-application-rules-details-and-exceptions)
+  ("Forks": the import block goes at the top of the original project's `AGENTS.md`, and the original content
+  below stays as it is).
+- **Instead:** `AGENTS.md` holds only the import block, the one sentence and a short note on the service. Upstream
+  Pocket ID's `AGENTS.md` text is moved, unchanged, to
+  [upstream-pocket-id-agent-notes.md](../service-application-specific-details/upstream-pocket-id-agent-notes.md).
+- **Why:** the user wants the entry file clean, built only from the project guidelines. An upstream merge that
+  changes `AGENTS.md` now conflicts; the conflict is resolved by keeping plora-id's `AGENTS.md` and carrying
+  upstream's edits into the moved file ([CHANGES.md](../../CHANGES.md), change 11).
+- **Date:** 2026-12-04.
+
+## build.md: the package is a Go binary built inside Docker
+
+- **Overrides:** [build.md, build.sh](../../../../project-guidelines/build.md#buildsh) (`package` invokes the
+  native build tools) and [local-run.sh](../../../../project-guidelines/build.md#local-runsh), package mode (the
+  backend runs on its own and each frontend through its dev server).
+- **Instead:** `build-scripts/build.sh package` builds the SvelteKit frontend and Pocket ID's Go binary (the
+  frontend embedded in it) inside Docker, from the Dockerfile's `backend-builder` stage, and copies the binary to
+  `build/plora-id` (git-ignored). `local-run.sh package` runs that one binary, with no frontend dev server; its
+  start check waits for Pocket ID's log line `Server listening`. `build.sh image` builds the package first, as
+  build.md asks, but the image is built from the Dockerfile (whose stages reuse the package build's cached
+  layers), not from the copied binary.
+- **Why:** the host needs neither Go nor pnpm, the binary is built exactly as in the image, and upstream embeds
+  its frontend in the binary.
+- **Date:** 2026-12-01; package mode without a dev server recorded 2026-12-04.
 
 ## monolith.md and spring-boot.md: upstream layout and stack
 
@@ -23,17 +41,7 @@ upstream's way of doing things where changing it would make every upstream merge
 - **Why:** it is a fork; moving upstream's folders would make every upstream merge a conflict.
 - **Date:** 2026-12-01.
 
-## build.md: local-run.sh container mode stops the old container gracefully
-
-- **Overrides:** [build.md, local-run.sh](../../../../project-guidelines/build.md#local-runsh), container mode
-  step 2 ("If a container of the service already exists, it kills it and removes it").
-- **Instead:** `local-run.sh container` stops an existing `plora-id` container with `docker stop -t 30` before
-  removing it, and also stops a binary started by `local-run.sh` (both use port 5222).
-- **Why:** Pocket ID allows one running instance per database; a killed container leaves its registration behind
-  and the new one refuses to start for about two minutes. Binary and container share the port and the database.
-- **Date:** 2026-12-01.
-
-## build.md: upstream version numbers stay
+## versioning.md: upstream version numbers stay
 
 - **Overrides:** [versioning.md, The VERSION file is the single source](../../../../project-guidelines/versioning.md#the-version-file-is-the-single-source)
   ("the only place a version is written"; npm `version` fields left at `0.0.0`).
@@ -55,17 +63,17 @@ upstream's way of doing things where changing it would make every upstream merge
 - **Why:** Nexus has no Alpine (apk) proxy set up. The cache mounts keep repeated downloads low.
 - **Date:** 2026-12-01.
 
-## deploy-target.md: deploy app check
+## release-deploy.md: health URL answers 204
 
-- **Overrides:** [deploy-target.md, The deploy workflow](../../../../project-knowledge-base/project-specific-rules/deploy-target.md#the-deploy-workflow)
-  ("the app's LAN URL must answer 200 or a redirect", and the template's `first` container of the service).
-- **Instead:** `APP_URL` is Pocket ID's health endpoint `http://192.168.0.101:11784/healthz`, which answers
-  **204** when healthy; the check accepts 200 or 204. The check picks the app container by name (compose service `plora-id`, container name
-  ending in `-plora-id-<n>`) instead of the first one in the list.
-- **Why:** `/healthz` is upstream's health endpoint and returns no content; the service has had more than one
-  container (a database and a Mailpit, both gone since 2026-12-01), and the first container in Dokploy's list may not
-  be the app.
-- **Date:** 2026-12-01.
+- **Overrides:** [release-deploy.md, Deploying an image](../../../../project-guidelines/release-deploy.md#deploying-an-image),
+  step 5, and [github-deployment.md, The deploy workflow](../../../../project-guidelines/github-deployment.md#the-deploy-workflow),
+  step 6 ("the health URL answers 200"), and the project's
+  [deploy target](../../../../project-knowledge-base/project-specific-rules/deploy-target.md) rule that the health
+  check accepts `200`.
+- **Instead:** the deploy checks Pocket ID's health endpoint `https://id.plora.pro/healthz` and accepts **200 or
+  204** (`HEALTH_CODES: "200|204"`).
+- **Why:** `/healthz` is upstream's health endpoint; it answers 204 No Content when healthy.
+- **Date:** 2026-12-01; moved to the new template 2026-12-04.
 
 ## documentation.md: Plora changes in upstream code
 
@@ -78,7 +86,7 @@ upstream's way of doing things where changing it would make every upstream merge
   that can't hold comments (`frontend/messages/en.json`) and regenerated files (the email templates under
   `backend/resources/`) have no markers, and neither have plain renames (change 7's class rename `font-gloock` to
   `font-heading` in the Svelte pages and the header); CHANGES.md lists them. The service's own files (build scripts,
-  workflows, the Dockerfile's `PACKAGE_MIRROR` and `GHCR_REGISTRY` lines) follow documentation.md: one-line
+  workflows, the Dockerfile's `PACKAGE_MIRROR`, `GHCR_REGISTRY` and `HEALTHCHECK` lines) follow documentation.md: one-line
   tagged comments, documented in `documents/code-docs/`.
 - **Why:** CHANGES.md is the list to replay on every upstream upgrade; one place for all of it keeps that safe.
 - **Date:** 2026-12-01.
