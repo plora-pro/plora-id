@@ -1,137 +1,233 @@
 #!/usr/bin/env bash
-# (RQKC): Runs plora-id locally: the server binary in the background, or (with "container") a fresh Docker container.
+# (RQKC): Runs plora-id locally: "package" runs the server binary detached, "container" runs the image as the container plora-id.
 set -euo pipefail
 
+repo="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$repo"
 project=plora-id
-root="$(cd "$(dirname "$0")/.." && pwd)"
-build_dir="$root/build-scripts"
-binary="$root/build/$project"
-pid_file="$build_dir/local-run.pid"
-log_file="$build_dir/local-run.log"
-env_file="$build_dir/local-container.env"
-port=5222                      # the local port, both modes
-network=gps-tracker_default    # the support services' Docker network (Postgres, Mailpit), for container mode
-container_env=(                # container-mode overrides of local-container.env: hosts on that network
-    -e "DB_CONNECTION_STRING=$(sed -n 's/^DB_CONNECTION_STRING=//p' "$env_file" 2>/dev/null | sed 's#@localhost:#@postgres:#')"
-    -e SMTP_HOST=gps-mailpit
-)
-re='^[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[1-9][0-9]*$'
-started='Server listening'
-timeout=120
+scripts="$repo/build-scripts"
+runtime="$scripts/runtime"
+binary="$repo/build/$project"
+started='Server listening'      # Pocket ID's startup log line
+start_timeout=120               # the image's health-check start period
+stop_timeout=75
 
 fail() { echo "local-run.sh: $*" >&2; exit 1; }
+usage() { echo "Usage: build-scripts/local-run.sh package|container [--env=<environment>] [--force-restart]" >&2; exit 2; }
 
-print_errors() {
-    echo "---- service errors ($1) ----" >&2
-    if grep -qE ' (ERR|WRN) |panic|error=' <<<"$2"; then
-        grep -E ' (ERR|WRN) |panic|error=' <<<"$2" | tail -40 >&2
+mode="${1:-}"
+[[ $mode == package || $mode == container ]] || usage
+shift
+env_name=local
+force_restart=false
+for arg in "$@"; do
+  case "$arg" in
+    --env=?*) env_name="${arg#--env=}" ;;
+    --force-restart) force_restart=true ;;
+    *) usage ;;
+  esac
+done
+
+# (PZVL): One lifecycle lock for both modes; flock releases it when this process dies, and detached children close fd 9.
+mkdir -p "$runtime"
+exec 9>"$runtime/local-run.lock"
+flock -n 9 || { echo "Another local-run operation is in progress" >&2; exit 1; }
+
+# (XKSC): Reads literal KEY=VALUE lines of an env file and calls the given function with each key and value.
+read_env_file() {
+  local file="$1" fn="$2" line key
+  [ -f "$file" ] || return 0
+  while IFS= read -r line || [ -n "$line" ]; do
+    line="${line%$'\r'}"
+    [[ $line =~ ^[[:space:]]*(#|$) ]] && continue
+    key="${line%%=*}"
+    [[ $line == *=* && $key =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || fail "$file: not a KEY=VALUE line: $line"
+    "$fn" "$key" "${line#*=}"
+  done < "$file"
+}
+build_keys=()
+export_var() { build_keys+=("$1"); export "$1=$2"; }
+declare -A app=()
+app_keys=()
+app_var() { [[ -v "app[$1]" ]] || app_keys+=("$1"); app[$1]="$2"; }
+
+read_env_file "$scripts/env/build.env" export_var
+read_env_file "$scripts/env/build-${env_name}.env" export_var
+read_env_file "$scripts/env/app.env" app_var
+read_env_file "$scripts/env/app-${env_name}.env" app_var
+
+# (QFNE): The application settings for the chosen mode: CONTAINER_<KEY> replaces <KEY> in container mode and is dropped in package mode.
+app_settings() {
+  local key
+  for key in "${app_keys[@]}"; do
+    [[ $key == CONTAINER_* ]] && continue
+    if [ "$1" = container ] && [[ -v "app[CONTAINER_$key]" ]]; then
+      printf '%s=%s\n' "$key" "${app[CONTAINER_$key]}"
     else
-        tail -40 <<<"$2" >&2
+      printf '%s=%s\n' "$key" "${app[$key]}"
     fi
-    echo "----" >&2
+  done
+}
+port="${app[PORT]:-}"
+[[ $port =~ ^[0-9]+$ ]] || fail "PORT is not set in build-scripts/env/app.env or app-${env_name}.env"
+
+print_log() {
+  echo "---- $1 (last 40 lines) ----" >&2
+  tail -n 40 "$1" >&2 2>/dev/null || true
+  echo "----" >&2
 }
 
-stop_binary() {
-    [[ -f "$pid_file" ]] || return 0
+# (BGWR): True when the saved PID is still the plora-id binary started by this script.
+package_running() {
+  local pid exe
+  pid="$(cat "$runtime/local-run.pid" 2>/dev/null || true)"
+  [[ $pid =~ ^[0-9]+$ ]] || return 1
+  exe="$(readlink "/proc/$pid/exe" 2>/dev/null || true)"
+  [[ $exe == "$binary" || $exe == "$binary (deleted)" ]]
+}
+
+# (CTJH): True when the saved container ID is the running container plora-id.
+container_running() {
+  local id
+  id="$(cat "$runtime/container.id" 2>/dev/null || true)"
+  [ -n "$id" ] || return 1
+  [ "$(docker inspect -f '{{.Name}} {{.State.Running}}' "$id" 2>/dev/null)" = "/$project true" ]
+}
+
+# (YHMA): Stops the package gracefully (SIGTERM, up to 75 seconds, then SIGKILL) and clears its state.
+stop_package() {
+  if package_running; then
     local pid
-    pid="$(cat "$pid_file")"
-    if [[ "$pid" =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null && [[ "$(readlink "/proc/$pid/exe" 2>/dev/null)" == "$binary" ]]; then
-        echo "==> Stopping the running app (pid $pid)"
-        kill "$pid" 2>/dev/null || true
-        for _ in $(seq 30); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
-        if kill -0 "$pid" 2>/dev/null; then
-            kill -9 "$pid" 2>/dev/null || true
-            sleep 1
-            kill -0 "$pid" 2>/dev/null && fail "could not stop the running app (pid $pid)"
-        fi
+    pid="$(cat "$runtime/local-run.pid")"
+    echo "==> Stopping the package (pid $pid)"
+    kill -TERM "$pid" 2>/dev/null || true
+    for _ in $(seq "$stop_timeout"); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
+    if kill -0 "$pid" 2>/dev/null; then
+      kill -KILL "$pid" 2>/dev/null || true
+      sleep 1
+      kill -0 "$pid" 2>/dev/null && fail "could not stop the package (pid $pid); its state is kept"
     fi
-    rm -f "$pid_file"
+  fi
+  rm -f "$runtime/local-run.pid"
 }
 
-port_free() {
-    ! ss -ltnH "sport = :$port" 2>/dev/null | grep -q .
+# (FUJT): Stops and removes the saved container (docker stop -t 75), stops its log mirror and clears its state.
+stop_container() {
+  local id pid
+  id="$(cat "$runtime/container.id" 2>/dev/null || true)"
+  if [ -n "$id" ] && [ "$(docker inspect -f '{{.Name}}' "$id" 2>/dev/null)" = "/$project" ]; then
+    echo "==> Stopping the container $project"
+    docker stop -t "$stop_timeout" "$id" >/dev/null 2>&1 || true
+    docker rm -f "$id" >/dev/null 2>&1 || fail "could not remove the container $project ($id); its state is kept"
+  fi
+  rm -f "$runtime/container.id"
+  pid="$(cat "$runtime/container-logs.pid" 2>/dev/null || true)"
+  local cmd=""
+  [[ $pid =~ ^[0-9]+$ ]] && cmd="$(tr '\0' ' ' <"/proc/$pid/cmdline" 2>/dev/null || true)"
+  if [[ -n $id && $cmd == "docker logs -f $id "* ]]; then
+    kill "$pid" 2>/dev/null || true
+  fi
+  rm -f "$runtime/container-logs.pid"
 }
 
-run_binary() {
-    [[ -f "$env_file" ]] || fail "$env_file is missing: copy local-container.env.example to it and fill it in"
-    if [[ ! -x "$binary" ]]; then
-        echo "==> No binary yet, building it"
-        "$build_dir/build.sh" jar || fail "the build failed"
+stop_all() {
+  stop_package
+  command -v docker >/dev/null && stop_container
+  rm -f "$runtime/mode"
+}
+
+port_free() { ! ss -ltnH "sport = :$port" 2>/dev/null | grep -q .; }
+
+# (KVLA): Builds the binary and starts it detached from the terminal, with the app settings, then waits for its startup line.
+start_package() {
+  "$scripts/build.sh" package "--env=$env_name" || fail "the build failed"
+  port_free || fail "port $port is in use"
+  local log="$runtime/local-run.log" pid settings
+  settings="$(app_settings package)"
+  echo "==> Starting $binary on port $port (log: $log)"
+  (
+    cd "$repo/build"
+    for key in "${build_keys[@]}"; do unset "$key"; done
+    while IFS= read -r line; do [ -n "$line" ] && export "$line"; done <<<"$settings"
+    exec setsid nohup "$binary" >"$log" 2>&1 </dev/null 9>&-
+  ) &
+  pid=$!
+  echo "$pid" >"$runtime/local-run.pid"
+  echo package >"$runtime/mode"
+
+  local deadline=$((SECONDS + start_timeout))
+  while ((SECONDS < deadline)); do
+    if grep -q "$started" "$log" 2>/dev/null; then
+      echo "Started: http://localhost:$port (package, pid $pid)"
+      return 0
     fi
-    [[ -x "$binary" ]] || fail "$binary is missing after the build"
-
-    stop_binary
-    port_free || fail "port $port is in use (the $project container? run: docker rm -f $project)"
-
-    echo "==> Starting $binary (log: $log_file)"
-    (cd "$root/build"
-     while IFS= read -r line || [[ -n "$line" ]]; do
-         [[ "$line" =~ ^[[:space:]]*(#|$) ]] || export "$line"
-     done <"$env_file"
-     exec setsid nohup "$binary" >"$log_file" 2>&1 </dev/null) &
-    local pid=$!
-    echo "$pid" >"$pid_file"
-
-    local deadline=$((SECONDS + timeout))
-    while ((SECONDS < deadline)); do
-        if grep -qE "$started" "$log_file"; then
-            echo "Started: http://localhost:$port (pid $pid)"
-            return 0
-        fi
-        if ! kill -0 "$pid" 2>/dev/null; then
-            rm -f "$pid_file"
-            print_errors "$log_file" "$(cat "$log_file")"
-            fail "the app exited before it started"
-        fi
-        sleep 1
-    done
-    print_errors "$log_file" "$(cat "$log_file")"
-    fail "the app did not start within ${timeout}s (still running as pid $pid)"
+    kill -0 "$pid" 2>/dev/null || { rm -f "$runtime/local-run.pid" "$runtime/mode"; print_log "$log"; fail "the app exited before it started"; }
+    sleep 1
+  done
+  print_log "$log"
+  stop_package
+  rm -f "$runtime/mode"
+  fail "the app did not start within ${start_timeout}s; it was stopped"
 }
 
-run_container() {
-    command -v docker >/dev/null || fail "docker is not on PATH"
-    [[ -f "$env_file" ]] || fail "$env_file is missing: copy local-container.env.example to it and fill it in"
+# (OWMN): Builds the image and runs it as the container plora-id, mirrors its output to runtime/container.log, waits for startup.
+start_container() {
+  [ "$(wc -l < "$repo/VERSION")" -eq 1 ] || fail "VERSION must contain exactly one newline-terminated line"
+  local version image log="$runtime/container.log" envfile="$runtime/container.env" id
+  version="$(cat "$repo/VERSION")"
+  [[ $version =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[1-9][0-9]*$ ]] || fail "VERSION '$version' is not yyyy.mm.dd.N"
+  image="$project:$version"
+  "$scripts/build.sh" image "--env=$env_name" --force-build || fail "the build failed"
+  port_free || fail "port $port is in use"
 
-    [[ -f "$root/VERSION" ]] || fail "$root/VERSION is missing"
-    local version image
-    version="$(tr -d '[:space:]' < "$root/VERSION")"
-    [[ $version =~ $re ]] || fail "VERSION '$version' is not yyyy.mm.dd.N"
-    image="$project:$version"
-    "$build_dir/build.sh" || fail "the build failed"
-    docker image inspect "$image" >/dev/null 2>&1 || fail "image $image was not built"
+  (umask 077; app_settings container >"$envfile")
+  local cport="${app[CONTAINER_PORT]:-$port}"
+  local args=(--name "$project" --restart unless-stopped --stop-timeout "$stop_timeout"
+    -p "127.0.0.1:$port:$cport" --env-file "$envfile")
+  [ -n "${LOCAL_CONTAINER_NETWORK:-}" ] && args+=(--network "$LOCAL_CONTAINER_NETWORK")
+  echo "==> Starting the container $project from $image on port $port (log: $log)"
+  id="$(docker create "${args[@]}" "$image")" || fail "docker create failed"
+  echo "$id" >"$runtime/container.id"
+  echo container >"$runtime/mode"
+  docker start "$id" >/dev/null || { stop_container; rm -f "$runtime/mode"; fail "docker start failed; the container was removed"; }
+  setsid nohup docker logs -f "$id" >"$log" 2>&1 </dev/null 9>&- &
+  echo $! >"$runtime/container-logs.pid"
 
-    if docker container inspect "$project" >/dev/null 2>&1; then
-        echo "==> Removing the existing container $project"
-        docker stop -t 30 "$project" >/dev/null 2>&1 || true
-        docker rm -f "$project" >/dev/null || fail "could not remove the container $project"
+  local deadline=$((SECONDS + start_timeout)) state
+  while ((SECONDS < deadline)); do
+    if grep -q "$started" "$log" 2>/dev/null; then
+      echo "Started: http://localhost:$port (container $project)"
+      return 0
     fi
-    stop_binary
-    port_free || fail "port $port is in use"
-
-    echo "==> Starting the container $project from $image"
-    local args=(-d --name "$project" --restart unless-stopped -p "$port:$port" --env-file "$env_file" "${container_env[@]}")
-    [[ -n "$network" ]] && args+=(--network "$network")
-    docker run "${args[@]}" "$image" >/dev/null || fail "docker run failed"
-
-    local deadline=$((SECONDS + timeout))
-    while ((SECONDS < deadline)); do
-        if grep -qE "$started" <<<"$(docker logs "$project" 2>&1)"; then
-            echo "Started: http://localhost:$port (container $project)"
-            return 0
-        fi
-        if [[ "$(docker inspect -f '{{.State.Running}} {{.State.Restarting}}' "$project" 2>/dev/null)" != "true false" ]]; then
-            print_errors "docker logs $project" "$(docker logs "$project" 2>&1)"
-            fail "the container exited before the app started"
-        fi
-        sleep 1
-    done
-    print_errors "docker logs $project" "$(docker logs "$project" 2>&1)"
-    fail "the app did not start within ${timeout}s (container $project still running)"
+    state="$(docker inspect -f '{{.State.Running}} {{.RestartCount}}' "$id" 2>/dev/null || true)"
+    if [ "$state" != "true 0" ]; then
+      docker logs "$id" >"$log" 2>&1 || true
+      print_log "$log"
+      stop_container
+      rm -f "$runtime/mode"
+      fail "the container stopped or restarted before the app started; it was removed"
+    fi
+    sleep 1
+  done
+  print_log "$log"
+  stop_container
+  rm -f "$runtime/mode"
+  fail "the app did not start within ${start_timeout}s; the container was removed"
 }
 
-case "${1:-}" in
-    "") run_binary ;;
-    container) run_container ;;
-    *) echo "Usage: build-scripts/local-run.sh [container]" >&2; exit 2 ;;
-esac
+# (TRDE): Skips a complete run of the same mode unless --force-restart; otherwise stops whatever runs, then builds and starts.
+if [ "$mode" = package ] && package_running && [ "$force_restart" = false ]; then
+  echo "plora-id is already running as a package (pid $(cat "$runtime/local-run.pid")): nothing to do (--force-restart restarts it)"
+  exit 0
+fi
+if [ "$mode" = container ] && command -v docker >/dev/null && container_running && [ "$force_restart" = false ]; then
+  echo "plora-id is already running as the container $project: nothing to do (--force-restart restarts it)"
+  exit 0
+fi
+[ "$mode" = package ] || command -v docker >/dev/null || fail "docker is not on PATH"
+if [ "$mode" = container ] && ! container_running && docker container inspect "$project" >/dev/null 2>&1 \
+  && [ "$(docker inspect -f '{{.Id}}' "$project")" != "$(cat "$runtime/container.id" 2>/dev/null)" ]; then
+  fail "a container named $project exists that local-run.sh did not start: remove it first"
+fi
+stop_all
+if [ "$mode" = package ]; then start_package; else start_container; fi

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# (KGHK): Builds plora-id: the Go server binary into build/plora-id, and (without "jar") the Docker image plora-id:<VERSION>.
+# (KGHK): Builds plora-id: "package" builds the server binary into build/plora-id, "image" the Docker image plora-id:<VERSION>.
 set -euo pipefail
 
 repo="$(cd "$(dirname "$0")/.." && pwd)"
@@ -8,41 +8,84 @@ project=plora-id
 dockerfile=docker/Dockerfile
 binary="build/$project"
 re='^[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[1-9][0-9]*$'
-fail() { echo "build: $*" >&2; exit 1; }
+fail() { echo "build.sh: $*" >&2; exit 1; }
+usage() { echo "Usage: build-scripts/build.sh package|image [--env=<environment>] [--force-build]" >&2; exit 2; }
+
+# (WJRB): Loads literal KEY=VALUE lines from an env file into the environment; blank and comment lines are skipped.
+load_env_file() {
+  local file="$1" line key
+  [ -f "$file" ] || return 0
+  while IFS= read -r line || [ -n "$line" ]; do
+    line="${line%$'\r'}"
+    [[ $line =~ ^[[:space:]]*(#|$) ]] && continue
+    key="${line%%=*}"
+    [[ $line == *=* && $key =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || fail "$file: not a KEY=VALUE line: $line"
+    export "$key=${line#*=}"
+  done < "$file"
+}
 
 mode="${1:-}"
-case "$mode" in
-  ""|jar) ;;
-  *) fail "unknown argument '$mode' (use no argument, or: jar)" ;;
-esac
+[[ $mode == package || $mode == image ]] || usage
+shift
+env_name=""
+force_build=false
+for arg in "$@"; do
+  case "$arg" in
+    --env=?*) env_name="${arg#--env=}" ;;
+    --force-build) force_build=true ;;
+    *) usage ;;
+  esac
+done
 
-[ -f VERSION ] || fail "VERSION file is missing (create it with build-scripts/bump-version.sh)"
-version="$(tr -d '[:space:]' < VERSION)"
-[[ $version =~ $re ]] || fail "VERSION '$version' is not yyyy.mm.dd.N"
+load_env_file build-scripts/env/build.env
+[ -n "$env_name" ] && load_env_file "build-scripts/env/build-${env_name}.env"
+[ "$env_name" = local ] && force_build=true
+
+[ -f VERSION ] || fail "VERSION is missing (create it with build-scripts/bump-version.sh)"
+[ "$(wc -l < VERSION)" -eq 1 ] || fail "VERSION must contain exactly one newline-terminated line"
+version="$(cat VERSION)"
+[[ $version =~ $re ]] || fail "VERSION '$version' is not yyyy.mm.dd.N (no whitespace)"
 command -v docker >/dev/null || fail "docker is not on PATH"
 
-echo "==> Building the server binary $binary (version $version)"
-rm -rf build
-mkdir -p build
 mirror_args=(--build-arg PACKAGE_MIRROR)
 [ -n "${IMAGE_MIRROR:-}" ] && mirror_args+=(--build-arg "GHCR_REGISTRY=${IMAGE_MIRROR}")
-docker build --provenance=false "${mirror_args[@]}" --target backend-builder \
-  --iidfile build/.builder-id -f "$dockerfile" .
-builder="$(cat build/.builder-id)"
-cid="$(docker create "$builder")"
-trap 'docker rm -f "$cid" >/dev/null 2>&1 || true; docker rmi "$builder" >/dev/null 2>&1 || true' EXIT
-docker cp "$cid:/build/pocket-id" "$binary"
-rm -f build/.builder-id
-[ -x "$binary" ] || fail "the build finished but $binary is missing"
-echo "Built $binary"
 
-[ "$mode" = jar ] && exit 0
+# (NQDV): Builds the binary inside Docker from the Dockerfile's backend-builder stage and copies it to build/plora-id.
+build_package() {
+  echo "==> Building the server binary $binary (version $version)"
+  mkdir -p build
+  rm -f build/.builder-id
+  docker build --provenance=false "${mirror_args[@]}" --target backend-builder \
+    --iidfile build/.builder-id -f "$dockerfile" . || fail "the binary build failed"
+  local builder cid
+  builder="$(cat build/.builder-id)"
+  rm -f build/.builder-id
+  cid="$(docker create "$builder")"
+  docker cp "$cid:/build/pocket-id" "$binary.new" || { docker rm -f "$cid" >/dev/null; fail "could not copy the binary out of the build"; }
+  docker rm -f "$cid" >/dev/null
+  docker rmi "$builder" >/dev/null 2>&1 || true
+  mv -f "$binary.new" "$binary"
+  [ -x "$binary" ] || fail "the build finished but $binary is missing"
+  echo "Built $binary"
+}
 
+if [ "$mode" = package ]; then
+  build_package
+  exit 0
+fi
+
+image="${project}:${version}"
+if docker image inspect "$image" >/dev/null 2>&1 && [ "$force_build" = false ]; then
+  echo "Image $image already exists locally: not built again (pass --force-build to rebuild it)"
+  exit 0
+fi
+
+build_package
 revision="$(git rev-parse -q --verify HEAD 2>/dev/null || echo unknown)"
-echo "==> Building the Docker image ${project}:${version}"
+echo "==> Building the Docker image $image"
 docker build --pull --provenance=false "${mirror_args[@]}" \
   --label "org.opencontainers.image.version=${version}" \
   --label "org.opencontainers.image.revision=${revision}" \
   --label "org.opencontainers.image.source=https://github.com/plora-pro/plora-id" \
-  -t "${project}:${version}" -f "$dockerfile" .
-echo "Built image ${project}:${version}"
+  -t "$image" -f "$dockerfile" . || fail "the image build failed"
+echo "Built image $image"

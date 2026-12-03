@@ -70,8 +70,7 @@ dist/
 .vite-hooks/_
 .vitest/
 
-# (RPMI): plora-id: build output, local-run.sh's pid and log, and local-container.env (holds the secrets).
+# (RPMI): plora-id: build output, the real env files (they hold secrets) and local-run.sh's runtime state.
 /build/
-/build-scripts/local-run.pid
-/build-scripts/local-run.log
-/build-scripts/local-container.env
+/build-scripts/env/*.env
+/build-scripts/runtime/

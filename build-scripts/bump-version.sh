@@ -10,9 +10,12 @@ fail() { echo "bump-version: $*" >&2; exit 1; }
 git fetch -q origin main --tags || fail "could not fetch main and tags from origin"
 
 n=0
-main_v="$(git show origin/main:VERSION 2>/dev/null | tr -d '[:space:]' || true)"
-if [ -n "$main_v" ]; then
-  [[ $main_v =~ $re ]] || fail "origin/main has a malformed VERSION: '$main_v'"
+main_v=""
+if git cat-file -e origin/main:VERSION 2>/dev/null; then
+  raw="$(git show origin/main:VERSION; echo x)"
+  raw="${raw%x}"
+  main_v="${raw%$'\n'}"
+  [ "$raw" = "$main_v"$'\n' ] && [[ $main_v =~ $re ]] || fail "origin/main has a malformed VERSION (must be one line, yyyy.mm.dd.N): '$main_v'"
   n=${main_v##*.}
 fi
 
@@ -24,7 +27,7 @@ for t in $(git tag -l 'v*'); do
   if (( tn > n )); then n=$tn; newest_tag=$t; fi
 done
 
-old="$(tr -d '[:space:]' < VERSION 2>/dev/null || true)"
+old="$(cat VERSION 2>/dev/null || true)"
 new="$(date -u +%Y.%m.%d).$((n + 1))"
 echo "$new" > VERSION
 

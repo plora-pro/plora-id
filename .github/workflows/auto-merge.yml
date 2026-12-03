@@ -1,4 +1,4 @@
-# (ORUI): Merges a pull request labelled automerge once version-check and build have passed on its newest commit.
+# (ORUI): Merges the first ready pull request labelled automerge once version-check and build have passed on its newest commit.
 name: auto-merge
 
 on:
@@ -19,120 +19,70 @@ concurrency:
 jobs:
   auto-merge:
     name: auto-merge
-    if: >-
-      (github.event_name == 'pull_request_target'
-        && github.event.label.name == 'automerge'
-        && github.event.pull_request.head.repo.full_name == github.repository)
-      || (github.event_name == 'workflow_run'
-        && github.event.workflow_run.event == 'pull_request'
-        && github.event.workflow_run.conclusion == 'success'
-        && github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: [self-hosted, dokploy]
     timeout-minutes: 5
     env:
       LABEL: automerge
       REQUIRED_CHECKS: version-check build
-      PR_NUMBER: ${{ github.event.pull_request.number || github.event.workflow_run.pull_requests[0].number }}
-      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.workflow_run.head_sha }}
 
     steps:
-      # (TGCF): Finds the open pull request for the commit and stops unless it may be merged.
-      - name: Find pull request
-        id: pr
-        run: |
-          set -euo pipefail
-          [ -n "${PR_MERGE_TOKEN:-}" ] || { echo "::error::The runner has no PR_MERGE_TOKEN (Dokploy Environment tab of the runner)"; exit 1; }
-          echo "::add-mask::${PR_MERGE_TOKEN}"
-          api() { curl -fsS -H "Authorization: Bearer ${PR_MERGE_TOKEN}" -H "Accept: application/vnd.github+json" \
-            -H "X-GitHub-Api-Version: 2022-11-28" "$@"; }
-          repo="${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}"
-          stop() { echo "Not merging: $*"; echo "### Not merged: $*" >> "$GITHUB_STEP_SUMMARY"; echo "ready=false" >> "$GITHUB_OUTPUT"; exit 0; }
-
-          n="${PR_NUMBER}"
-          if [ -z "$n" ]; then
-            n=$(api "${repo}/commits/${HEAD_SHA}/pulls" \
-              | jq -r --arg s "$HEAD_SHA" '[.[] | select(.state == "open" and .head.sha == $s)] | first | .number // ""')
-          fi
-          [ -n "$n" ] || stop "no open pull request has commit ${HEAD_SHA}"
-
-          pr=$(api "${repo}/pulls/${n}")
-          f() { jq -r "$1" <<<"$pr"; }
-          [ "$(f .state)" = open ] || stop "#${n} is $(f .state)"
-          [ "$(f .base.ref)" = main ] || stop "#${n} targets $(f .base.ref), not main"
-          [ "$(f .draft)" = false ] || stop "#${n} is a draft"
-          [ "$(f .head.repo.full_name)" = "$GITHUB_REPOSITORY" ] || stop "#${n} comes from a fork"
-          [ "$(jq -r --arg l "$LABEL" 'any(.labels[]; .name == $l)' <<<"$pr")" = true ] || stop "#${n} has no ${LABEL} label"
-          [ "$(f .head.sha)" = "$HEAD_SHA" ] || stop "#${n} has a newer commit $(f .head.sha); its own checks decide"
-          behind=$(api "${repo}/compare/main...${HEAD_SHA}" | jq -r '.behind_by')
-          [ "$behind" = 0 ] || stop "#${n} is ${behind} commit(s) behind main: update the branch"
-
-          echo "Pull request #${n} at ${HEAD_SHA}"
-          { echo "ready=true"; echo "number=${n}"; echo "branch=$(f .head.ref)"; } >> "$GITHUB_OUTPUT"
-
-      # (SHOF): Requires version-check and build to have passed on the commit, and no other check to be running or failed.
-      - name: Check results
-        id: checks
-        if: steps.pr.outputs.ready == 'true'
+      # (TGCF): Checks each labelled pull request on the first page, merges the first ready one and deletes its branch.
+      - name: Merge a ready pull request
         env:
-          N: ${{ steps.pr.outputs.number }}
           CHECKS_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          stop() { echo "Not merging #${N}: $*"; echo "### Not merged #${N}: $*" >> "$GITHUB_STEP_SUMMARY"; echo "ready=false" >> "$GITHUB_OUTPUT"; exit 0; }
-          runs=$(curl -fsS -H "Authorization: Bearer ${CHECKS_TOKEN}" -H "Accept: application/vnd.github+json" \
-            -H "X-GitHub-Api-Version: 2022-11-28" \
-            "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/commits/${HEAD_SHA}/check-runs?per_page=100" \
-            | jq -c '[.check_runs[] | select(.name != "auto-merge")] | group_by(.name) | map(max_by(.id)
-                     | {name, status, conclusion: (.conclusion // "")})')
-          echo "Checks: ${runs}"
+          [ -n "${PR_MERGE_TOKEN:-}" ] || { echo "::error::The runner has no PR_MERGE_TOKEN (the runner's environment)"; exit 1; }
+          echo "::add-mask::${PR_MERGE_TOKEN}"
+          hdr=(-H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28")
+          api() { curl -fsS -H "Authorization: Bearer ${PR_MERGE_TOKEN}" "${hdr[@]}" "$@"; }
+          repo="${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}"
+          skip() { echo "#$1 not merged: $2"; echo "- #$1 not merged: $2" >> "$GITHUB_STEP_SUMMARY"; }
 
-          for name in ${REQUIRED_CHECKS}; do
-            run=$(jq -c --arg n "$name" 'map(select(.name == $n)) | first // {}' <<<"$runs")
-            [ "$run" != "{}" ] || stop "${name} has not run yet"
-            [ "$(jq -r .status <<<"$run")" = completed ] || stop "${name} is still running"
-            [ "$(jq -r .conclusion <<<"$run")" = success ] || stop "${name} ended $(jq -r .conclusion <<<"$run")"
-          done
-          busy=$(jq -r 'map(select(.status != "completed") | .name) | join(", ")' <<<"$runs")
-          [ -z "$busy" ] || stop "still running: ${busy}"
-          bad=$(jq -r 'map(select(.conclusion | IN("success", "skipped", "neutral") | not) | "\(.name) (\(.conclusion))") | join(", ")' <<<"$runs")
-          [ -z "$bad" ] || stop "failed: ${bad}"
+          prs=$(api "${repo}/pulls?state=open&base=main&per_page=100" | jq -c --arg l "$LABEL" --arg r "$GITHUB_REPOSITORY" \
+            '[.[] | select(any(.labels[]; .name == $l)) | select(.head.repo.full_name == $r)
+                  | {number, draft, sha: .head.sha, branch: .head.ref}]')
+          [ "$(jq length <<<"$prs")" -gt 0 ] || { echo "No pull request on the first page has the ${LABEL} label"; exit 0; }
 
-          echo "ready=true" >> "$GITHUB_OUTPUT"
+          while read -r pr; do
+            n=$(jq -r .number <<<"$pr"); sha=$(jq -r .sha <<<"$pr"); branch=$(jq -r .branch <<<"$pr")
+            [ "$(jq -r .draft <<<"$pr")" = false ] || { skip "$n" "it is a draft"; continue; }
+            behind=$(api "${repo}/compare/main...${sha}" | jq -r '.behind_by')
+            [ "$behind" = 0 ] || { skip "$n" "${behind} commit(s) behind main: update the branch"; continue; }
 
-      # (JQCA): Merges exactly the checked commit with a merge commit; the push to main then releases it (no deploy).
-      - name: Merge
-        if: steps.checks.outputs.ready == 'true'
-        env:
-          N: ${{ steps.pr.outputs.number }}
-        run: |
-          set -euo pipefail
-          out="${RUNNER_TEMP}/merge.json"
-          code=$(curl -sS -o "$out" -w '%{http_code}' -X PUT \
-            -H "Authorization: Bearer ${PR_MERGE_TOKEN}" -H "Accept: application/vnd.github+json" \
-            -H "X-GitHub-Api-Version: 2022-11-28" \
-            "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/pulls/${N}/merge" \
-            --data "$(jq -nc --arg s "$HEAD_SHA" '{sha: $s, merge_method: "merge"}')")
-          msg=$(jq -r '.message // ""' "$out")
-          rm -f "$out"
-          [ "$code" = 200 ] || { echo "::error::Merging #${N} failed (HTTP ${code}): ${msg}"; exit 1; }
-          echo "Merged #${N}: ${msg}"
-          echo "### Merged #${N} at \`${HEAD_SHA}\`" >> "$GITHUB_STEP_SUMMARY"
+            runs=$(curl -fsS -H "Authorization: Bearer ${CHECKS_TOKEN}" "${hdr[@]}" \
+              "${repo}/commits/${sha}/check-runs?per_page=100" \
+              | jq -c '[.check_runs[] | select(.name != "auto-merge")] | group_by(.name) | map(max_by(.id)
+                       | {name, status, conclusion: (.conclusion // "")})')
+            why=""
+            for name in ${REQUIRED_CHECKS}; do
+              run=$(jq -c --arg n "$name" 'map(select(.name == $n)) | first // {}' <<<"$runs")
+              if [ "$run" = "{}" ]; then why="${name} has not run yet"; break; fi
+              if [ "$(jq -r .status <<<"$run")" != completed ]; then why="${name} is still running"; break; fi
+              if [ "$(jq -r .conclusion <<<"$run")" != success ]; then why="${name} ended $(jq -r .conclusion <<<"$run")"; break; fi
+            done
+            [ -z "$why" ] || { skip "$n" "$why"; continue; }
+            busy=$(jq -r 'map(select(.status != "completed") | .name) | join(", ")' <<<"$runs")
+            [ -z "$busy" ] || { skip "$n" "still running: ${busy}"; continue; }
+            bad=$(jq -r 'map(select(.conclusion | IN("success", "skipped", "neutral") | not) | "\(.name) (\(.conclusion))") | join(", ")' <<<"$runs")
+            [ -z "$bad" ] || { skip "$n" "failed: ${bad}"; continue; }
 
-      # (THFH): Deletes the merged pull request's branch from GitHub; a failure only warns.
-      - name: Delete branch
-        if: steps.checks.outputs.ready == 'true'
-        env:
-          N: ${{ steps.pr.outputs.number }}
-          BRANCH: ${{ steps.pr.outputs.branch }}
-        run: |
-          set -euo pipefail
-          if [ -z "$BRANCH" ] || [ "$BRANCH" = main ]; then echo "Not deleting branch '${BRANCH}'"; exit 0; fi
-          code=$(curl -sS -o /dev/null -w '%{http_code}' -X DELETE \
-            -H "Authorization: Bearer ${PR_MERGE_TOKEN}" -H "Accept: application/vnd.github+json" \
-            -H "X-GitHub-Api-Version: 2022-11-28" \
-            "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/git/refs/heads/${BRANCH}" || true)
-          case "$code" in
-            204) echo "Deleted branch ${BRANCH}"; echo "### Deleted branch \`${BRANCH}\`" >> "$GITHUB_STEP_SUMMARY" ;;
-            404|422) echo "Branch ${BRANCH} is already gone" ;;
-            *) echo "::warning::#${N} is merged, but deleting its branch ${BRANCH} failed (HTTP ${code}): delete it by hand" ;;
-          esac
+            out="${RUNNER_TEMP}/merge.json"
+            code=$(curl -sS -o "$out" -w '%{http_code}' -X PUT -H "Authorization: Bearer ${PR_MERGE_TOKEN}" "${hdr[@]}" \
+              "${repo}/pulls/${n}/merge" --data "$(jq -nc --arg s "$sha" '{sha: $s, merge_method: "merge"}')")
+            msg=$(jq -r '.message // ""' "$out"); rm -f "$out"
+            [ "$code" = 200 ] || { echo "::error::Merging #${n} failed (HTTP ${code}): ${msg}"; exit 1; }
+            echo "Merged #${n}: ${msg}"
+            echo "### Merged #${n} at \`${sha}\`" >> "$GITHUB_STEP_SUMMARY"
+
+            if [ -n "$branch" ] && [ "$branch" != main ]; then
+              code=$(curl -sS -o /dev/null -w '%{http_code}' -X DELETE -H "Authorization: Bearer ${PR_MERGE_TOKEN}" "${hdr[@]}" \
+                "${repo}/git/refs/heads/${branch}" || true)
+              case "$code" in
+                204) echo "### Deleted branch \`${branch}\`" >> "$GITHUB_STEP_SUMMARY" ;;
+                404|422) echo "Branch ${branch} is already gone" ;;
+                *) echo "::warning::#${n} is merged, but deleting its branch ${branch} failed (HTTP ${code}): delete it by hand" ;;
+              esac
+            fi
+            exit 0   # main has moved: every other pull request is now behind it
+          done < <(jq -c '.[]' <<<"$prs")
