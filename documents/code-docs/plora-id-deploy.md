@@ -1,8 +1,8 @@
 # (UKNX) .github/workflows/plora-id-deploy.yml
 
 Deploys a release to the **Plora ID** compose service in Dokploy (project **Support Services**, compose ID
-`A8hEAAI0pIOtCMfzSK31D`, app name `plora-id-qpf1ar`). From the `project-guidelines/project-generic-rules/github-deployment.md` deploy template,
-with the app check adapted (see [LFYZ](#lfyz-check-the-app-is-running-step) and [service-application-exceptions.md](../service-application-specific-rules/service-application-exceptions.md#github-deploymentmd-deploy-app-check)).
+`A8hEAAI0pIOtCMfzSK31D`, app name `plora-id-qpf1ar`). From the `project-knowledge-base/project-specific-rules/deploy-target.md` deploy template,
+with the app check adapted (see [LFYZ](#lfyz-check-the-app-is-running-step) and [service-application-exceptions.md](../service-application-specific-rules/service-application-exceptions.md#deploy-targetmd-deploy-app-check)).
 
 | Started by | Deploys |
 | ---------- | ------- |

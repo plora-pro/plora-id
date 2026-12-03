@@ -1,6 +1,6 @@
 # (GAHR) .github/workflows/version-check.yml
 
-The pull request check for `VERSION`, copied unchanged from the `project-guidelines/project-generic-rules/github-deployment.md` template.
+The pull request check for `VERSION`, copied unchanged from the `project-guidelines/github-deployment.md` template.
 
 - **Trigger:** `pull_request` into `main`, types `opened`, `synchronize`, `reopened`, with no path filter (a
   required check that never runs would block the pull request forever).
