@@ -36,7 +36,7 @@ Remotes: `origin` is the fork (`plora-pro/plora-id`), releases are built from it
 
 ## Build and run
 
-The service follows the shared build guidelines (`build-deploy.md`, in `project-guidelines/project-generic-rules/` at the gps-tracker root),
+The service follows the shared build guidelines (`build.md`, in `project-guidelines/` at the gps-tracker root),
 with the exceptions in [service-application-exceptions.md](documents/service-application-specific-rules/service-application-exceptions.md). Details:
 [documents/code-docs/build.md](documents/code-docs/build.md).
 
@@ -50,7 +50,7 @@ with the exceptions in [service-application-exceptions.md](documents/service-app
 
 Notes:
 - **It's a Go binary, not a jar.** Pocket ID is one Go binary with its Svelte frontend built in. The `jar`
-  argument keeps build-deploy.md's name and builds that binary.
+  argument keeps build.md's name and builds that binary.
 - **Builds run inside Docker.** Both builds use upstream's `docker/Dockerfile`, so this machine needs only Docker,
   not Go or pnpm. The binary comes out of the Dockerfile's `backend-builder` stage.
 - **Start check:** local-run.sh waits for the log line `Server listening`.
