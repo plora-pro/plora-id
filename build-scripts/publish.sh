@@ -7,7 +7,19 @@ cd "$repo"
 project=plora-id
 re='^[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[1-9][0-9]*$'
 fail() { echo "publish.sh: $*" >&2; exit 1; }
-usage() { echo "Usage: build-scripts/publish.sh [--env=<environment>] [--force-push]" >&2; exit 2; }
+help() {
+  cat <<'HELP'
+Usage: build-scripts/publish.sh [options]
+
+Publishes the Docker image plora-id:<VERSION> to DOCKER_REGISTRY, building it first when it is missing locally.
+
+Options:
+  --env=<name>     also load build-scripts/env/build-<name>.env
+  --force-push     overwrite the version if the registry already has it
+  -h, --help       show this help
+HELP
+}
+usage() { help >&2; exit 2; }
 
 # (WMEZ): Loads literal KEY=VALUE lines from an env file into the environment; blank and comment lines are skipped.
 load_env_file() {
@@ -28,6 +40,7 @@ for arg in "$@"; do
   case "$arg" in
     --env=?*) env_name="${arg#--env=}" ;;
     --force-push) force_push=true ;;
+    -h|--help) help; exit 0 ;;
     *) usage ;;
   esac
 done

@@ -8,9 +8,9 @@ https://pocket-id.org/docs/configuration/environment-variables. Back to the
 
 | Setting | Value and why |
 | ------- | ------------- |
-| `APP_URL` | the address users reach it at: `https://id.plora.pro` in production, `http://localhost:11227` locally. Links it builds (emails, OIDC redirects) use it. |
+| `APP_URL` | the address users reach it at: `https://id.plora.pro` in production, `https://id.plora.in` locally (the Cloudflare tunnel `DEV01`, [local-infra.md](../../../../project-knowledge-base/project-specific-details/local-infra.md)). Links it builds (emails, OIDC redirects) use it. Pocket ID refuses an IP address here (its passkey setup needs a domain). The code login also needs HTTPS or `localhost`: Pocket ID always marks its `device_token` cookie `Secure`, so over plain HTTP from another machine (http://192.168.0.100:11227) the browser drops it and every code is rejected as invalid or expired. |
 | `PORT` | the port it listens on: 11227 locally, 1411 (Pocket ID's default) inside the production container, published on 11244. |
-| `TRUST_PROXY` | `false` locally; production sets its own value in Dokploy. Trusting the proxy in front of the app gives each visitor their own IP, which the rate limits and the audit log need. |
+| `TRUST_PROXY` | `true` locally (behind the Cloudflare tunnel); production sets its own value in Dokploy. Trusting the proxy in front of the app gives each visitor their own IP, which the rate limits and the audit log need. |
 | `DB_CONNECTION_STRING` | Postgres, database `plora_id`, login `user_general` (the shared Postgres General login). Pocket ID creates its tables on start. |
 | `FILE_BACKEND` | `database`: uploaded images (logos, profile pictures) are stored in Postgres too. |
 | `ENCRYPTION_KEY` | encrypts secrets stored in the database. Never change it once data exists. Each environment has its own. |

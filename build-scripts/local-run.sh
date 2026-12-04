@@ -13,8 +13,25 @@ start_timeout=120               # the image's health-check start period
 stop_timeout=75
 
 fail() { echo "local-run.sh: $*" >&2; exit 1; }
-usage() { echo "Usage: build-scripts/local-run.sh package|container [--env=<environment>] [--force-restart]" >&2; exit 2; }
+help() {
+  cat <<'HELP'
+Usage: build-scripts/local-run.sh <command> [options]
 
+Runs plora-id locally, detached; stops whatever of it runs first.
+
+Commands:
+  package          build and run the package
+  container        build the image and run it as the container plora-id
+
+Options:
+  --env=<name>     environment whose env files are loaded (default: local)
+  --force-restart  rebuild and restart even if the same mode already runs
+  -h, --help       show this help
+HELP
+}
+usage() { help >&2; exit 2; }
+
+case "${1:-}" in -h|--help) help; exit 0 ;; esac
 mode="${1:-}"
 [[ $mode == package || $mode == container ]] || usage
 shift
@@ -24,6 +41,7 @@ for arg in "$@"; do
   case "$arg" in
     --env=?*) env_name="${arg#--env=}" ;;
     --force-restart) force_restart=true ;;
+    -h|--help) help; exit 0 ;;
     *) usage ;;
   esac
 done
@@ -123,7 +141,7 @@ stop_container() {
   rm -f "$runtime/container.id"
   pid="$(cat "$runtime/container-logs.pid" 2>/dev/null || true)"
   local cmd=""
-  [[ $pid =~ ^[0-9]+$ ]] && cmd="$(tr '\0' ' ' <"/proc/$pid/cmdline" 2>/dev/null || true)"
+  [[ $pid =~ ^[0-9]+$ ]] && cmd="$(tr '\0' ' ' 2>/dev/null <"/proc/$pid/cmdline" || true)"
   if [[ -n $id && $cmd == "docker logs -f $id "* ]]; then
     kill "$pid" 2>/dev/null || true
   fi
@@ -145,6 +163,7 @@ start_package() {
   local log="$runtime/local-run.log" pid settings
   settings="$(app_settings package)"
   echo "==> Starting $binary on port $port (log: $log)"
+  : >"$log"   # empty it first, so the start check never sees the previous run's startup line
   (
     cd "$repo/build"
     for key in "${build_keys[@]}"; do unset "$key"; done
@@ -183,9 +202,10 @@ start_container() {
   (umask 077; app_settings container >"$envfile")
   local cport="${app[CONTAINER_PORT]:-$port}"
   local args=(--name "$project" --restart unless-stopped --stop-timeout "$stop_timeout"
-    -p "127.0.0.1:$port:$cport" --env-file "$envfile")
+    -p "$port:$cport" --env-file "$envfile")
   [ -n "${LOCAL_CONTAINER_NETWORK:-}" ] && args+=(--network "$LOCAL_CONTAINER_NETWORK")
   echo "==> Starting the container $project from $image on port $port (log: $log)"
+  : >"$log"   # empty it first, so the start check never sees the previous run's startup line
   id="$(docker create "${args[@]}" "$image")" || fail "docker create failed"
   echo "$id" >"$runtime/container.id"
   echo container >"$runtime/mode"

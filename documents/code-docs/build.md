@@ -10,6 +10,13 @@ the package is Pocket ID's Go binary, built inside Docker). The Dockerfile is up
 The release version is in `VERSION` at the repository root (`yyyy.mm.dd.N`). Upstream's `.version` (`2.19.3`, the
 Pocket ID version compiled into the binary) and the `package.json` versions stay as upstream has them.
 
+
+**Help:** `build.sh`, `local-run.sh` and `publish.sh` each have a `help` function printing the usage line, what the
+script does, its commands and options ([build.md](../../../../project-guidelines/build.md#help-and-wrong-arguments)).
+Run without a command (`build.sh`, `local-run.sh`), or with an unknown command or option, a script prints it on
+standard error and exits 2 before doing anything (`usage`); with `-h` or `--help` it prints it on standard output
+and exits 0.
+
 ## (JDLH) build-scripts/bump-version.sh
 
 Writes the next release version to `VERSION`. It does not commit.
@@ -94,7 +101,8 @@ Runs plora-id locally. Agents always use it to run the service.
 
 The environment defaults to `local`. The port is the app's `PORT` (locally 11227,
 [ports.md](../../../../project-knowledge-base/project-specific-details/ports.md)); both modes use it, so only one runs
-at a time. Pocket ID embeds its frontend, so package mode runs one process and no dev server.
+at a time. Both listen on every interface, so it is also reachable from the LAN (http://192.168.0.100:11227 on
+`dev01`). Pocket ID embeds its frontend, so package mode runs one process and no dev server.
 
 State lives in `build-scripts/runtime/` (git-ignored): `local-run.lock`, `mode`, `local-run.pid` and
 `local-run.log` (package), `container.id`, `container.env`, `container.log` and `container-logs.pid` (container).
@@ -141,16 +149,16 @@ registration behind for about two minutes, so the stop is graceful. Then stops t
 
 Runs `build.sh package --env=<environment>`, fails if the port is taken, then starts the binary in `build/` (so
 Pocket ID's `data/` stays in the git-ignored folder) with the `build` settings removed and the app settings exported, detached (`setsid nohup`),
-output to `runtime/local-run.log`. Waits up to 120 seconds (the image's start period) for `Server listening`. The
+output to `runtime/local-run.log`, which is emptied first so the check never finds the previous run's line. Waits up to 120 seconds (the image's start period) for `Server listening`. The
 process exits first → prints the log and fails. No line in time → prints the log, stops the process and fails.
 
 ### (OWMN) local-run.sh start_container
 
 Runs `build.sh image --env=<environment> --force-build`, fails if the port is taken, writes the container settings
 to `runtime/container.env` (mode 600) and creates the container with `docker create --name plora-id --restart
-unless-stopped --stop-timeout 75 -p 127.0.0.1:<port>:<container port> --env-file runtime/container.env`, on
+unless-stopped --stop-timeout 75 -p <port>:<container port> --env-file runtime/container.env`, on
 `LOCAL_CONTAINER_NETWORK` when it is set. It saves the container's ID before `docker start`, so a failed start
-still removes it. A detached `docker logs -f` mirrors its output to `runtime/container.log`. Waits up to 120 seconds for
+still removes it. A detached `docker logs -f` mirrors its output to `runtime/container.log`, emptied first like the package's log. Waits up to 120 seconds for
 `Server listening`; if the container stops or restarts first, or the time runs out, prints the log, removes the
 container and fails.
 

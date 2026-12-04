@@ -9,7 +9,23 @@ dockerfile=docker/Dockerfile
 binary="build/$project"
 re='^[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[1-9][0-9]*$'
 fail() { echo "build.sh: $*" >&2; exit 1; }
-usage() { echo "Usage: build-scripts/build.sh package|image [--env=<environment>] [--force-build]" >&2; exit 2; }
+help() {
+  cat <<'HELP'
+Usage: build-scripts/build.sh <command> [options]
+
+Builds plora-id.
+
+Commands:
+  package          build the server binary build/plora-id (Go, built inside Docker)
+  image            build the package, then the Docker image plora-id:<VERSION>
+
+Options:
+  --env=<name>     also load build-scripts/env/build-<name>.env (with local, the image is always rebuilt)
+  --force-build    rebuild the image even if plora-id:<VERSION> is already in the local image store
+  -h, --help       show this help
+HELP
+}
+usage() { help >&2; exit 2; }
 
 # (WJRB): Loads literal KEY=VALUE lines from an env file into the environment; blank and comment lines are skipped.
 load_env_file() {
@@ -24,6 +40,7 @@ load_env_file() {
   done < "$file"
 }
 
+case "${1:-}" in -h|--help) help; exit 0 ;; esac
 mode="${1:-}"
 [[ $mode == package || $mode == image ]] || usage
 shift
@@ -33,6 +50,7 @@ for arg in "$@"; do
   case "$arg" in
     --env=?*) env_name="${arg#--env=}" ;;
     --force-build) force_build=true ;;
+    -h|--help) help; exit 0 ;;
     *) usage ;;
   esac
 done
