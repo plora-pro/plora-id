@@ -63,5 +63,6 @@ type identityAudienceAccessTokenStrategy struct {
 }
 
 func (s identityAudienceAccessTokenStrategy) GenerateAccessToken(ctx context.Context, requester fosite.Requester) (string, string, error) {
+	withoutUngrantedGroups(requester) // Plora change, see CHANGES.md ("Groups in access tokens")
 	return s.AccessTokenStrategy.GenerateAccessToken(ctx, withIdentityAudience(requester, s.issuer))
 }

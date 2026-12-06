@@ -113,6 +113,15 @@ State lives in `build-scripts/runtime/` (git-ignored): `local-run.lock`, `mode`,
 `Another local-run operation is in progress`, exit 1. The kernel releases it when the script exits or dies; the
 detached app and log processes are started with fd 9 closed, so they never keep it.
 
+### (QSCP) local-run.sh in_own_scope
+
+Replaces the calling (sub)shell with the given command (`exec`, so the PID the script saves stays the process's
+PID). When `systemd-run --user --scope` works on the host (a test run of `true` succeeds), the command runs through
+`systemd-run --user --scope --quiet --collect`, which puts it in a new transient systemd user scope, removed when it
+exits. `setsid nohup` alone survives a closed terminal but not the launcher's scope (cgroup) being stopped: an IDE or
+agent session that runs each session in its own scope kills everything started from it when that scope stops. Where
+`systemd-run` is missing or has no user manager (a container, a host without systemd), the command runs as it is.
+
 ### (XKSC) local-run.sh read_env_file
 
 Reads env files as (WJRB) does, but calls a function per entry: the `build` files are exported for the script and
@@ -148,7 +157,7 @@ registration behind for about two minutes, so the stop is graceful. Then stops t
 ### (KVLA) local-run.sh start_package
 
 Runs `build.sh package --env=<environment>`, fails if the port is taken, then starts the binary in `build/` (so
-Pocket ID's `data/` stays in the git-ignored folder) with the `build` settings removed and the app settings exported, detached (`setsid nohup`),
+Pocket ID's `data/` stays in the git-ignored folder) with the `build` settings removed and the app settings exported, detached (`setsid nohup` in its own scope, see (QSCP)),
 output to `runtime/local-run.log`, which is emptied first so the check never finds the previous run's line. Waits up to 120 seconds (the image's start period) for `Server listening`. The
 process exits first → prints the log and fails. No line in time → prints the log, stops the process and fails.
 
@@ -158,7 +167,7 @@ Runs `build.sh image --env=<environment> --force-build`, fails if the port is ta
 to `runtime/container.env` (mode 600) and creates the container with `docker create --name plora-id --restart
 unless-stopped --stop-timeout 75 -p <port>:<container port> --env-file runtime/container.env`, on
 `LOCAL_CONTAINER_NETWORK` when it is set. It saves the container's ID before `docker start`, so a failed start
-still removes it. A detached `docker logs -f` mirrors its output to `runtime/container.log`, emptied first like the package's log. Waits up to 120 seconds for
+still removes it. A detached `docker logs -f` (in its own scope, see (QSCP)) mirrors its output to `runtime/container.log`, emptied first like the package's log. Waits up to 120 seconds for
 `Server listening`; if the container stops or restarts first, or the time runs out, prints the log, removes the
 container and fails.
 

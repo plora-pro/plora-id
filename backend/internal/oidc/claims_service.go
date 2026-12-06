@@ -133,6 +133,7 @@ func applyUserClaimsToIDToken(session *Session, userID string, claims map[string
 	if session.AuthenticationMethod != "" {
 		idTokenClaims.AuthenticationMethodsReferences = []string{session.AuthenticationMethod}
 	}
+	applyGroupsToAccessToken(session, claims) // Plora change, see CHANGES.md ("Groups in access tokens")
 }
 
 // GetUserClaims retrieves the claims for a user based on the requested scopes. It includes standard claims
