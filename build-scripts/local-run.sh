@@ -65,6 +65,13 @@ read_env_file() {
 }
 build_keys=()
 export_var() { build_keys+=("$1"); export "$1=$2"; }
+# (QSCP): Replaces this (sub)shell with the command, in its own systemd user scope when systemd-run works there, so stopping the scope of whatever started local-run.sh (an IDE or agent session) doesn't kill it.
+in_own_scope() {
+  if command -v systemd-run >/dev/null 2>&1 && systemd-run --user --scope --quiet --collect true >/dev/null 2>&1; then
+    exec systemd-run --user --scope --quiet --collect -- "$@"
+  fi
+  exec "$@"
+}
 declare -A app=()
 app_keys=()
 app_var() { [[ -v "app[$1]" ]] || app_keys+=("$1"); app[$1]="$2"; }
@@ -168,7 +175,7 @@ start_package() {
     cd "$repo/build"
     for key in "${build_keys[@]}"; do unset "$key"; done
     while IFS= read -r line; do [ -n "$line" ] && export "$line"; done <<<"$settings"
-    exec setsid nohup "$binary" >"$log" 2>&1 </dev/null 9>&-
+    in_own_scope setsid nohup "$binary" >"$log" 2>&1 </dev/null 9>&-
   ) &
   pid=$!
   echo "$pid" >"$runtime/local-run.pid"
@@ -210,7 +217,7 @@ start_container() {
   echo "$id" >"$runtime/container.id"
   echo container >"$runtime/mode"
   docker start "$id" >/dev/null || { stop_container; rm -f "$runtime/mode"; fail "docker start failed; the container was removed"; }
-  setsid nohup docker logs -f "$id" >"$log" 2>&1 </dev/null 9>&- &
+  in_own_scope setsid nohup docker logs -f "$id" >"$log" 2>&1 </dev/null 9>&- &
   echo $! >"$runtime/container-logs.pid"
 
   local deadline=$((SECONDS + start_timeout)) state

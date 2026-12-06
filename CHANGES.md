@@ -5,11 +5,11 @@ This repository is a fork of [Pocket ID](https://github.com/pocket-id/pocket-id)
 upstream. Paths below are relative to the repository root.
 
 Changes 1 to 9 change Pocket ID itself; each is one commit on top of `v2.19.3`, named "Plora change N" in its
-message. Changes 10 to 13 only set up the fork (its workflows, agent instructions, Docker build and readme). The service's
+message. Change 14 also changes Pocket ID itself; it came later, in its own pull request. Changes 10 to 13 only set up the fork (its workflows, agent instructions, Docker build and readme). The service's
 own files (`README.md`, `CLAUDE.md`, `VERSION`, `build-scripts/`, `documents/` (with `documents/service-application-specific-rules/service-application-exceptions.md`),
 `.github/workflows/`, `.github/actionlint.yaml`) are not listed here: they are new, not changes to upstream files.
 
-Every changed spot in the code of changes 1 to 9 carries a comment starting `Plora change`, pointing here and
+Every changed spot in the code of changes 1 to 9 and 14 carries a comment starting `Plora change`, pointing here and
 naming the change below (the markers of changes 8 and 9 were added on 2026-12-01). Files that can't hold comments
 (`frontend/messages/en.json`), regenerated files (the email templates under `backend/resources/`) and plain renames
 (change 7's class rename `font-gloock` to `font-heading` in the Svelte pages and the header) have none; their
@@ -269,6 +269,34 @@ upstream merge changes `AGENTS.md`, keep ours and carry upstream's edits into th
 as `UPSTREAM-README.md`; its image links (`.github/assets/...`) still work, as it stays at the root. When an upstream
 merge changes `README.md`, git usually follows the rename; otherwise move upstream's edits into `UPSTREAM-README.md`
 and keep ours.
+
+### 14. Groups in access tokens (2026-12-04)
+
+Upstream puts the user's groups (`groups`, the group names) only in the ID token and in userinfo. App backends
+authorize on the access token they receive, so the JWT access token now carries the same `groups` claim whenever
+the `groups` scope was granted. Without that scope it has none; a user in no group gets an empty list.
+
+- **Code grant and device grant:** the claim comes from the user's groups when the user approves the sign-in (the
+  authorize or device step), stored with the grant like the ID token's claims. The token endpoint can't read them
+  again there: fosite copies the granted scopes onto the token request only when it issues the tokens.
+- **Refresh:** every refresh sets it again from the user's groups at that moment, so an app that renews its tokens
+  after a group change gets the new groups. A user removed from a client's allowed groups is still refused on
+  refresh, as upstream.
+- **Removal:** when an access token is generated without the `groups` scope, the claim is dropped
+  (`withoutUngrantedGroups`, in the access token strategy), so a stored claim never outlives its scope.
+- **Introspection** reports the same `groups` as the access token (its groups when it was issued). **Userinfo** is
+  unchanged: it always reads the current groups.
+- The admin UI's token preview shows the claim too.
+
+| File | Change |
+| ---- | ------ |
+| `backend/internal/oidc/access_token_groups.go` | **New.** `applyGroupsToAccessToken`: copies `groups` from the user's claims into the access token claims (`Session.JWTClaims.Extra`). `withoutUngrantedGroups`: drops it when the token has no `groups` scope. `Session.accessTokenGroups` reads it back. |
+| `backend/internal/oidc/claims_service.go` | `applyUserClaimsToIDToken` also calls `applyGroupsToAccessToken`. It runs at the authorize and device steps, on every token request (it adds the groups on a refresh, whose scopes are known by then), and for the token preview. |
+| `backend/internal/oidc/access_token_scope.go` | The access token strategy wrapper calls `withoutUngrantedGroups` before generating each access token. |
+| `backend/internal/oidc/session.go` | `GetExtraClaims` (what introspection adds to its answer) also returns `groups` when the access token has it. |
+| `backend/internal/oidc/access_token_groups_test.go` | **New.** Code grant then refresh through the token endpoint: groups in the access token, ID token and introspection, a group added and one removed between refreshes, a user without groups, no claim without the `groups` scope, and a stale claim dropped from a token without that scope. |
+
+No database schema change. Access tokens issued before this change have no `groups` claim until they are refreshed.
 
 ## Upgrading Pocket ID
 

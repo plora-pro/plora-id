@@ -73,13 +73,17 @@ func (s *Session) GetUsername() string {
 }
 
 func (s *Session) GetExtraClaims() map[string]interface{} {
-	if s == nil || s.Claims == nil || s.Claims.Issuer == "" {
-		return map[string]interface{}{}
+	extra := map[string]interface{}{}
+	if s != nil && s.Claims != nil && s.Claims.Issuer != "" {
+		extra["iss"] = s.Claims.Issuer
 	}
 
-	return map[string]interface{}{
-		"iss": s.Claims.Issuer,
+	// Plora change, see CHANGES.md ("Groups in access tokens"): introspection reports the same groups as the access token
+	if groups, ok := s.accessTokenGroups(); ok {
+		extra[accessTokenGroupsClaim] = groups
 	}
+
+	return extra
 }
 
 func (s *Session) GetSubject() string {
